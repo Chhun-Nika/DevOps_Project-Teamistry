@@ -2,7 +2,8 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { z } from 'zod';
-import { NotificationInboxService, NotificationNotFoundError } from './inbox';
+import { NotificationInboxService, NotificationNotFoundError, taskNotificationTypes } from './inbox';
+import { hasServiceToken, readAccessSubject } from './request-auth';
 
 export function createApp(inbox?: NotificationInboxService) {
 const app = express();
@@ -16,11 +17,17 @@ app.get('/health', (_request, response) => {
 });
 
 if (inbox) {
-  const identity = (request: express.Request) => request.header('x-user-id') ?? '';
+  const authenticated = (handler: (request: express.Request, response: express.Response, userId: string) => Promise<void>) =>
+    safe(async (request, response) => {
+      const userId = readAccessSubject(request.get('authorization'));
+      if (!userId) { response.status(401).json({ error: 'Authentication required.' }); return; }
+      response.set('Cache-Control', 'no-store');
+      await handler(request, response, userId);
+    });
   const event = z.object({
     sourceEventId: z.string().min(1),
     recipientId: z.string().min(1),
-    eventType: z.enum(['TASK_ASSIGNED', 'TASK_REASSIGNED', 'TASK_STATUS_UPDATED', 'TASK_UPDATED', 'TASK_DELETED']),
+    eventType: z.enum(taskNotificationTypes),
     title: z.string().min(1).max(200),
     body: z.string().min(1).max(5000),
     payload: z.record(z.string(), z.unknown()).default({}),
@@ -36,20 +43,29 @@ if (inbox) {
     }
   };
 
-  app.get('/notifications', safe(async (request, response) => {
-    const userId = identity(request);
-    if (!userId) { response.status(401).json({ error: 'Authentication required.' }); return; }
-    response.json(await inbox.list(userId));
+  app.get('/notifications', authenticated(async (request, response, userId) => {
+    response.json(await inbox.list(userId, request.query.kind === 'task'));
   }));
 
-  app.patch('/notifications/:notificationId/read', safe(async (request, response) => {
-    const userId = identity(request);
-    if (!userId) { response.status(401).json({ error: 'Authentication required.' }); return; }
-    response.json(await inbox.markRead(String(request.params.notificationId), userId));
+  app.get('/notifications/unread-count', authenticated(async (request, response, userId) => {
+    response.json({ unreadCount: await inbox.unreadCount(userId, request.query.kind === 'task') });
   }));
 
-  // Broker adapters call this boundary after authenticating the internal event.
+  app.patch('/notifications/read-all', authenticated(async (request, response, userId) => {
+    await inbox.markAllRead(userId, request.query.kind === 'task');
+    response.status(204).end();
+  }));
+
+  app.patch('/notifications/:notificationId/read', authenticated(async (request, response, userId) => {
+    const id = z.uuid().parse(request.params.notificationId);
+    response.json(await inbox.markRead(id, userId));
+  }));
+
   app.post('/internal/notifications/events', safe(async (request, response) => {
+    if (!hasServiceToken(request.get('x-service-token'))) {
+      response.status(401).json({ error: 'Service authorization required.' });
+      return;
+    }
     response.status(201).json(await inbox.ingest(event.parse(request.body)));
   }));
 }

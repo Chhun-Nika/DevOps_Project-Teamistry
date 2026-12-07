@@ -6,6 +6,12 @@ For local signup and sign-in, start User & Team with its migrated database. Set 
 
 The frontend keeps the access token in memory. It restores the session through the HTTP-only refresh cookie on reload, renews the access token after its lifetime, and revokes the refresh session on sign-out.
 
+After sign-in, `/teams` opens the searchable team directory with its own top bar. Team cards include the member count, an initials preview, the team update time, and the open task count when Task Service is reachable. The list API returns these fields together. Selecting a team opens `/teams/:teamId/board`. Use the sidebar to switch teams or open `/teams/:teamId/members` and `/teams/:teamId/settings`. The account menu offers System, Light, and Dark themes.
+
+The shared notification bell sits in the directory top bar and team sidebar. Every 15 seconds while the browser tab is visible, it checks invitations and the activity unread count. Set `VITE_NOTIFICATION_API_BASE_URL=http://localhost:3003` for direct local development or to the public API prefix when using a gateway. Notification Service verifies the same access tokens as User & Team. Task read state is stored by Notification Service. Invitation actions use User & Team, with read flags stored by this browser.
+
+The Board route reads the real provisioning state. The Kanban controls depend on a browser-facing Task API for statuses and tasks. Members shows the active roster and its role management actions. Owners and Leaders can invite a registered teammate by exact email or username. Invitees accept or decline on `/teams`. Settings shows the current team name and allows owners to delete it after typing the name.
+
 Google sign-in needs the OAuth client configured in User & Team. For local development, register the backend redirect URI `http://localhost:3001/auth/google/callback` with Google. Set the User & Team `GOOGLE_SIGN_IN_SUCCESS_URL` to `http://localhost:5173/auth/google/callback` so the browser returns to the frontend and restores the session. Use `localhost` consistently for the frontend and API during this flow.
 
 ## Local container verification
@@ -29,11 +35,11 @@ Browse to `http://localhost:5173`.
 
 ## UI design guidelines
 
-The authentication screens share a responsive layout. Open `/sign-in` or `/sign-up` directly. The page shows a Kanban illustration and a white form card on desktop. Below 900px the form fills the space between the page margins. The illustration is decorative and hidden from assistive technology.
+The authentication screens share a rounded white card with a soft shadow. Open `/sign-in` or `/sign-up` directly. On desktop, the card sits next to the decorative Kanban illustration on one continuous background. Below 900px the illustration is hidden and the card is centered. The signed-in workspace uses neutral light and dark surfaces with a purple accent. The sidebar is 72px wide on desktop and 60px on mobile.
 
 ### Typography and colors
 
-Use bundled **Google Sans**, followed by `system-ui` and `sans-serif`. Use weights 400–700 for body text, form controls, and headings as defined in the authentication layout.
+Use bundled **Inter**, followed by `system-ui` and `sans-serif`. Use weights 400–800 for body text, form controls, and headings.
 
 | Purpose | Hex |
 | --- | --- |
@@ -50,8 +56,8 @@ Use bundled **Google Sans**, followed by `system-ui` and `sans-serif`. Use weigh
 
 ### Components and accessibility
 
-- Use the bundled [Teamisty logo](src/assets/logo.png) inside the form card.
-- Use 52px inputs and buttons with a 12px radius, and a white form card with a 24px radius and soft shadow.
+- Use the bundled [Teamisty logo](src/assets/logo.png) in the form card and workspace sidebar.
+- Use 52px authentication inputs and buttons with a 12px radius. Use workspace controls with a 6px radius and cards and dialogs with an 8–12px radius.
 - Keep form labels visible. Announce field errors and link them to their inputs. Placeholder text has at least 4.5:1 contrast on white.
 - Keep Lucide icons for interface controls. Use the official multicolour Google mark on the Google sign-in button. [Google Identity branding guide](https://developers.google.com/identity/branding-guidelines)
 - Use Animate UI for interface animations. Sign-in and signup open without entrance motion. Switching forms uses its entrance and height effects while keeping the Kanban illustration still. Follow the browser's reduced-motion preference. [Animate UI Effect](https://animate-ui.com/docs/primitives/animate-ui/effect) · [Animate UI Auto Height](https://animate-ui.com/docs/primitives/animate-ui/auto-height)

@@ -218,7 +218,47 @@ paths:
         '204': { description: Comment deleted. }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /internal/teams/open-task-counts:
+    post:
+      tags: [Tasks]
+      operationId: countOpenTasksByTeam
+      summary: Count active and incomplete tasks for a batch of teams
+      description: Private endpoint used by User & Team after it authorizes the caller's active memberships.
+      security:
+        - ServiceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [teamIds]
+              properties:
+                teamIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: An open task count for each supplied team ID, including zero.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts]
+                properties:
+                  counts:
+                    type: object
+                    additionalProperties: { type: integer, minimum: 0 }
+        '400':
+          description: Invalid team IDs.
+        '401':
+          description: Service authorization is required.
+
 components:
+  securitySchemes:
+    ServiceToken: { type: apiKey, in: header, name: X-Service-Token }
   parameters:
     TeamId:
       name: teamId

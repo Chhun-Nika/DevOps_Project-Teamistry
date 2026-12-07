@@ -1,4 +1,4 @@
-import '@fontsource-variable/google-sans';
+import '@fontsource-variable/inter';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

@@ -55,6 +55,7 @@ export function useSession() {
     setSessionError('');
     try {
       await endSession();
+      window.history.replaceState(null, '', '/login');
       setSession(null);
     } catch {
       setSessionError('Could not sign out. Please try again.');

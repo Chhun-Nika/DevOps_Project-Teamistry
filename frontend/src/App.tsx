@@ -6,9 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 
 import googleLogo from './assets/google-g.png';
-import logo from './assets/logo.png';
 import { loadSession } from './auth-session';
 import { BoardPreview } from './BoardPreview';
+import { TeamistyBrand } from './TeamistyBrand';
+import { TeamWorkspace } from './TeamWorkspace';
 import { googleSignInUrl, signIn, signUp } from './user-team-api';
 import { useSession } from './use-session';
 
@@ -76,7 +77,7 @@ export function App() {
   const heading = creatingAccount ? 'Create your account' : 'Welcome back';
   const formError = error || (!creatingAccount && sessionError);
   const alternatePath = creatingAccount ? '/sign-in' : '/sign-up';
-  const animateForm = hasSwitchedForm && !reduceMotion && !checkingSession && !session;
+  const animateForm = hasSwitchedForm && !reduceMotion && !checkingSession;
 
   const showAuthPage = useCallback((email = '') => {
     setHasSwitchedForm(true);
@@ -167,43 +168,33 @@ export function App() {
     }
   }
 
+  if (session) {
+    return <TeamWorkspace key={session.user.id} session={session} signingOut={signingOut} sessionError={sessionError} onSignOut={signOut} />;
+  }
+
   return (
     <main className="auth-page">
-      {!session && <BoardPreview />}
+      <BoardPreview />
       <AutoHeight
         className="auth-card"
-        deps={[creatingAccount, checkingSession, Boolean(session)]}
+        deps={[creatingAccount, checkingSession]}
         initial={false}
         transition={{ duration: animateForm ? 0.22 : 0, ease: 'easeOut' }}
       >
         <section aria-labelledby="account-heading" className="grid gap-[22px]">
-          <div className="flex items-center gap-2.5 text-xl font-bold">
-            <span className="size-8 shrink-0 overflow-hidden rounded-[10px]" aria-hidden="true">
-              <img src={logo} alt="" width="32" height="32" className="size-full scale-[2.1] object-cover" />
-            </span>
-            Teamisty
-          </div>
+          <TeamistyBrand />
           <Effect
-            key={checkingSession ? 'checking' : session ? 'profile' : heading}
+            key={checkingSession ? 'checking' : heading}
             className="grid gap-[22px]"
             fade={animateForm && { initialOpacity: 0.45 }}
             slide={animateForm && { direction: creatingAccount ? 'left' : 'right', offset: 12 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
           >
-            <h1 ref={headingRef} id="account-heading" aria-live="polite" tabIndex={-1} className="text-2xl leading-tight font-bold tracking-[-.02em] focus:outline-none">
-              {checkingSession ? 'Checking your session' : session ? 'You’re signed in' : heading}
+            <h1 ref={headingRef} id="account-heading" aria-live="polite" tabIndex={-1} className="text-[34px] leading-tight font-extrabold tracking-[-.02em] focus:outline-none">
+              {checkingSession ? 'Checking your session' : heading}
             </h1>
 
-            {checkingSession ? null : session ? (
-              <div className="grid gap-1">
-                <p className="font-semibold">{session.user.displayName || session.user.username}</p>
-                <p className="text-sm break-all text-muted">{session.user.email}</p>
-                {sessionError && <p role="alert" className="mt-4 text-sm text-error">{sessionError}</p>}
-                <button type="button" className="secondary-button mt-4" onClick={signOut} disabled={signingOut}>
-                  {signingOut ? 'Signing out…' : 'Sign out'}
-                </button>
-              </div>
-            ) : (
+            {!checkingSession && (
               <>
                 <form className="auth-form" data-mode={creatingAccount ? 'sign-up' : 'sign-in'} onSubmit={submit} onInput={clearFieldError} aria-busy={pending} noValidate>
                   <div className="grid gap-4">

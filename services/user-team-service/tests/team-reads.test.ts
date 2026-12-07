@@ -60,6 +60,33 @@ it('lists the caller’s active memberships with separate roles and bounded pagi
   }));
 });
 
+it('returns opt-in directory summaries using only active member counts and a bounded preview', async () => {
+  const updatedAt = new Date('2026-11-28T04:00:00.000Z');
+  const member = { id: userId, username: 'alice', displayName: null };
+  tx.user.findUnique.mockResolvedValue({ id: userId });
+  tx.membership.findMany.mockResolvedValue([{
+    team: { ...team, updatedAt, _count: { memberships: 1 }, memberships: [{ user: member }] },
+    role: 'OWNER',
+  }]);
+
+  const response = await get('/users/me/teams?summary=true');
+
+  expect(response.status).toBe(200);
+  expect(response.body.items).toEqual([{
+    team, role: 'OWNER', summary: { memberCount: 1, members: [member], updatedAt: updatedAt.toISOString() },
+  }]);
+  expect(tx.membership.findMany).toHaveBeenCalledTimes(1);
+  expect(tx.membership.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    select: {
+      role: true,
+      team: { select: expect.objectContaining({
+        _count: { select: { memberships: { where: { removedAt: null } } } },
+        memberships: expect.objectContaining({ where: { removedAt: null }, take: 3 }),
+      }) },
+    },
+  }));
+});
+
 it('returns an empty first page for a user without active teams', async () => {
   tx.user.findUnique.mockResolvedValue({ id: userId });
   tx.membership.findMany.mockResolvedValue([]);
