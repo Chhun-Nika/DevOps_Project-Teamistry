@@ -1,0 +1,52 @@
+{
+  "uid": "teamistry-services",
+  "title": "Teamistry Services",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Request rate",
+      "datasource": "Loki",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "refId": "A", "expr": "sum by (service) (count_over_time({service=~\"task-service|user-team-service|notification-service\"} | json | message=\"http_request\" [1m]))", "queryType": "range" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Average latency",
+      "datasource": "Loki",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "refId": "A", "expr": "avg_over_time({service=~\"task-service|user-team-service|notification-service\"} | json | message=\"http_request\" | unwrap durationMs [5m])", "queryType": "range" }],
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Server errors (5xx)",
+      "datasource": "Loki",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{ "refId": "A", "expr": "sum by (service) (count_over_time({service=~\"task-service|user-team-service|notification-service\"} | json | message=\"http_request\" | status >= 500 [5m]))", "queryType": "range" }],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
+    },
+    {
+      "id": 4,
+      "type": "gauge",
+      "title": "Availability (last 5 minutes)",
+      "datasource": "Loki",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{ "refId": "A", "expr": "100 * (1 - (sum(count_over_time({service=~\"task-service|user-team-service|notification-service\"} | json | message=\"http_request\" | status >= 500 [5m])) / sum(count_over_time({service=~\"task-service|user-team-service|notification-service\"} | json | message=\"http_request\" [5m]))))", "queryType": "instant" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "mode": "percentage", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 95 }, { "color": "green", "value": 99 }] } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "showThresholdLabels": false, "showThresholdMarkers": true }
+    }
+  ]
+}
+
