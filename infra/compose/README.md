@@ -34,6 +34,8 @@ docker compose \
 
 The gateway is the public local entry point on port 8080. Backend ports remain exposed temporarily for local development and health verification; internal service routes are not routed through the gateway.
 
+For an existing Compose `.env`, set `VITE_API_BASE_URL=http://localhost:8080/api` and `AUTH_REFRESH_COOKIE_PATH=/api/auth`. The notification bell uses the same gateway URL unless `VITE_NOTIFICATION_API_BASE_URL` is set.
+
 Start the optional API reference separately with `docker compose -f infra/compose/compose.local.yaml --env-file infra/compose/.env up -d swagger-ui`. See the [OpenAPI README](../../contracts/openapi/README.md) for browser testing setup.
 
 ## Stop or reset

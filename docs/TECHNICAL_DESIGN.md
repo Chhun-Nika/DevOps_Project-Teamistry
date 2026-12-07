@@ -35,7 +35,7 @@ Each service owns its own PostgreSQL database and Prisma schema. Services use ID
 
 | Gateway route | Destination |
 | --- | --- |
-| `/api/auth/*`, `/api/users/*`, `/api/teams/*` | User & Team Service, except task-specific team routes |
+| `/api/auth/*`, `/api/users/*`, `/api/teams/*`, `/api/invitations`, `/api/invitations/*` | User & Team Service, except task-specific team routes |
 | `/api/teams/{teamId}/tasks*`, `/api/tasks/*`, `/api/statuses/*` | Task Service |
 | `/api/notifications/*` | Notification Service |
 

@@ -1,6 +1,6 @@
 # Notification Service
 
-This service will manage in-app notification records, unread/read state, and idempotent processing of notification events.
+This service stores in-app notifications and recipient read state. The public inbox, unread count, and read endpoints use the shared `JWT_SECRET` to validate access tokens. The internal event endpoint requires `X-Service-Token` with the configured `INTERNAL_SERVICE_TOKEN`.
 
 Implementation setup, event handling, environment variables, tests, and operating instructions will be added after the service workspace is configured.
 

@@ -28,7 +28,9 @@ paths:
       operationId: listNotifications
       summary: List the authenticated user’s notifications
       parameters:
-        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/NotificationKind'
+      security:
+        - AccessToken: []
       responses:
         '200':
           description: Notifications belonging only to the authenticated user.
@@ -38,14 +40,47 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Notification' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/unread-count:
+    get:
+      tags: [Inbox]
+      operationId: countUnreadNotifications
+      summary: Count the caller's unread notifications
+      security:
+        - AccessToken: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationKind'
+      responses:
+        '200':
+          description: Unread notification count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unreadCount]
+                properties:
+                  unreadCount: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/read-all:
+    patch:
+      tags: [Inbox]
+      operationId: markAllNotificationsRead
+      summary: Mark the caller's notifications as read
+      security:
+        - AccessToken: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationKind'
+      responses:
+        '204': { description: Notifications marked as read. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /notifications/{notificationId}/read:
     parameters:
       - name: notificationId
         in: path
         required: true
         schema: { type: string, format: uuid }
-      - $ref: '#/components/parameters/UserId'
     patch:
+      security:
+        - AccessToken: []
       tags: [Inbox]
       operationId: markNotificationRead
       summary: Mark the authenticated user’s notification as read
@@ -80,17 +115,17 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
 components:
   securitySchemes:
+    AccessToken: { type: http, scheme: bearer, bearerFormat: JWT }
     ServiceToken:
       type: apiKey
       in: header
       name: X-Service-Token
   parameters:
-    UserId:
-      name: x-user-id
-      in: header
-      required: true
-      description: Temporary local identity header; production uses bearer authentication.
-      schema: { type: string }
+    NotificationKind:
+      name: kind
+      in: query
+      description: Limit the operation to task activity.
+      schema: { type: string, enum: [task] }
   responses:
     BadRequest:
       description: Invalid event payload.

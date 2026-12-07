@@ -40,7 +40,7 @@ paths:
       tags: [Authentication]
       operationId: signUp
       summary: Create a password-based account
-      description: Returns the public profile. Use login to start a session.
+      description: Returns the public profile. When omitted or blank, the display name defaults to the username. Use login to start a session.
       security: []
       requestBody:
         required: true
@@ -246,6 +246,10 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
+        - name: summary
+          in: query
+          description: Include active member counts, a preview of three members, team update timestamps, and open task counts when Task Service is reachable.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: A page of teams with the caller's role in each.
@@ -913,6 +917,24 @@ components:
               enum: [PENDING, READY]
         role:
           $ref: '#/components/schemas/TeamRole'
+        summary:
+          type: object
+          description: Included by the team list when summary=true.
+          required: [memberCount, members, updatedAt]
+          properties:
+            memberCount: { type: integer, minimum: 0 }
+            openTaskCount: { type: integer, minimum: 0, description: Omitted when Task Service is unavailable. }
+            updatedAt: { type: string, format: date-time }
+            members:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                required: [id, username, displayName]
+                properties:
+                  id: { type: string, format: uuid }
+                  username: { type: string }
+                  displayName: { type: string, nullable: true }
     TeamMember:
       type: object
       required: [userId, username, displayName, role]
@@ -960,7 +982,7 @@ components:
         displayName:
           type: string
           maxLength: 100
-          description: Length is checked after trimming surrounding whitespace.
+          description: Optional API override. The username is used when omitted or blank.
     LoginInput:
       type: object
       additionalProperties: false

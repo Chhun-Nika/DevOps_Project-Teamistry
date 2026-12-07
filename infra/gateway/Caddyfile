@@ -30,7 +30,8 @@
     uri strip_prefix /api
     reverse_proxy user-team-service:3001
   }
-  handle /api/invitations/* {
+  @invitations path /api/invitations /api/invitations/*
+  handle @invitations {
     uri strip_prefix /api
     reverse_proxy user-team-service:3001
   }

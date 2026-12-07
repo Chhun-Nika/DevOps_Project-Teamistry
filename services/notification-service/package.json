@@ -20,6 +20,7 @@
     "dotenv": "latest",
     "express": "latest",
     "helmet": "latest",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.16.3",
     "prisma": "^7.10.1",
     "zod": "latest"
@@ -29,6 +30,7 @@
     "@types/cors": "latest",
     "@types/express": "latest",
     "@types/jest": "latest",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "latest",
     "@types/pg": "latest",
     "@types/supertest": "latest",

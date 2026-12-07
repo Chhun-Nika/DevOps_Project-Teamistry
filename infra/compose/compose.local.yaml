@@ -64,6 +64,7 @@ services:
     image: teamisty/frontend:local
     environment:
       VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+      VITE_NOTIFICATION_API_BASE_URL: ${VITE_NOTIFICATION_API_BASE_URL:-${VITE_API_BASE_URL}}
     ports:
       - "5173:5173"
     networks:
@@ -217,6 +218,8 @@ services:
     image: teamisty/notification-service:local
     environment:
       PORT: 3003
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@notification-db:5432/notification_db?schema=public
       RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672
     ports:

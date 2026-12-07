@@ -9,12 +9,23 @@ import type { Prisma } from './generated/prisma/client';
 import { sendError } from './http-error';
 import { pageResult, readPage } from './pagination';
 import { activeMembership, authenticatedSubject, lockActiveTeam, readTeamId } from './team-access';
+import { readOpenTaskCounts } from './team-task-counts';
 
 const createTeamInput = z.strictObject({ name: z.string().trim().min(1).max(100) });
 const changeRoleInput = z.strictObject({ role: z.enum(['LEADER', 'MEMBER']) });
 const transferOwnershipInput = z.strictObject({ newOwnerId: z.uuid() });
 const teamFields = { id: true, name: true, boardProvisioningStatus: true } as const;
 const membershipOrder = [{ createdAt: 'asc' }, { id: 'asc' }] satisfies Prisma.MembershipOrderByWithRelationInput[];
+type TeamListItem = {
+  team: { id: string; name: string; boardProvisioningStatus: 'PENDING' | 'READY' };
+  role: 'OWNER' | 'LEADER' | 'MEMBER';
+  summary?: {
+    memberCount: number;
+    members: { id: string; username: string; displayName: string | null }[];
+    updatedAt: Date;
+    openTaskCount?: number;
+  };
+};
 const readSnapshot = { isolationLevel: 'RepeatableRead' } as const;
 
 async function getActiveTeamAccess(tx: Prisma.TransactionClient, teamId: string, userId: string) {
@@ -112,22 +123,64 @@ teamRoutes.get('/users/me/teams', async (request, response) => {
   const paging = readPage(request, response);
   if (!paging) return;
 
-  const memberships = await getDatabase().$transaction(async tx => {
+  const includeSummary = request.query.summary === 'true';
+  const memberships = await getDatabase().$transaction(async (tx): Promise<TeamListItem[] | undefined> => {
     const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
     if (!user) return undefined;
-    return tx.membership.findMany({
+
+    const page = {
       where: { userId, removedAt: null, team: { deletedAt: null } },
-      select: { team: { select: teamFields }, role: true },
       orderBy: membershipOrder,
       skip: (paging.page - 1) * paging.limit,
       take: paging.limit + 1,
+    };
+    if (!includeSummary) {
+      return tx.membership.findMany({ ...page, select: { team: { select: teamFields }, role: true } });
+    }
+
+    const active = { removedAt: null };
+    const rows = await tx.membership.findMany({
+      ...page,
+      select: {
+        role: true,
+        team: {
+          select: {
+            ...teamFields,
+            updatedAt: true,
+            _count: { select: { memberships: { where: active } } },
+            memberships: {
+              where: active,
+              orderBy: membershipOrder,
+              take: 3,
+              select: { user: { select: { id: true, username: true, displayName: true } } },
+            },
+          },
+        },
+      },
+    });
+    return rows.map(({ team, role }) => {
+      const { memberships: roster, _count, updatedAt, ...details } = team;
+      return {
+        team: details,
+        role,
+        summary: { memberCount: _count.memberships, members: roster.map(item => item.user), updatedAt },
+      };
     });
   }, readSnapshot);
   if (!memberships) {
     sendError(response, 401, 'UNAUTHENTICATED', 'A valid access token is required.');
     return;
   }
-  response.set('Cache-Control', 'no-store').json(pageResult(memberships, paging));
+  const page = pageResult(memberships, paging);
+  if (includeSummary) {
+    const counts = await readOpenTaskCounts(page.items.map(({ team }) => team.id));
+    page.items = page.items.map(item => {
+      const openTaskCount = counts?.[item.team.id];
+      if (!item.summary || openTaskCount === undefined) return item;
+      return { ...item, summary: { ...item.summary, openTaskCount } };
+    });
+  }
+  response.set('Cache-Control', 'no-store').json(page);
 });
 
 teamRoutes.get('/teams/:teamId', async (request, response) => {

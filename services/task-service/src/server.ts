@@ -7,6 +7,7 @@ import { TaskLifecycleService } from './task-lifecycle';
 import { MembershipHttpClient } from './membership-http-client';
 import { connectEventBus, consumeWithRetry, publishEvent } from './event-bus';
 import { StatusService } from './status-service';
+import { registerTeamTaskCounts } from './team-task-counts';
 
 const port = Number(process.env.PORT ?? 3002);
 const memberships: MembershipChecker = new MembershipHttpClient(
@@ -14,6 +15,17 @@ const memberships: MembershipChecker = new MembershipHttpClient(
   process.env.INTERNAL_SERVICE_TOKEN ?? ''
 );
 const app = createApp(new TaskLifecycleService(new PrismaTaskStore(prisma), memberships), prisma);
+
+registerTeamTaskCounts(app, async teamIds => {
+  const rows = await prisma.task.groupBy({
+    by: ['teamId'],
+    where: { teamId: { in: teamIds }, deletedAt: null, completedAt: null },
+    _count: { _all: true },
+  });
+  const counts = Object.fromEntries(teamIds.map(id => [id, 0]));
+  for (const row of rows) counts[row.teamId] = row._count._all;
+  return counts;
+});
 
 app.listen(port, () => {
   console.log(JSON.stringify({ level: 'info', service: 'task-service', message: `Listening on port ${port}` }));
