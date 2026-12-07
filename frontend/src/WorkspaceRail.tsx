@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { TeamistyMark } from './TeamistyBrand';
 import type { TeamMembership } from './user-team-api';
 import { Avatar, teamPath, teamsPath } from './workspace-ui';
-import type { OpenLink, TeamView } from './workspace-ui';
+import type { TeamView } from './workspace-ui';
 import { WorkspacePopover } from './WorkspacePopover';
 import type { WorkspaceMenus } from './WorkspacePopover';
 
@@ -14,13 +14,12 @@ const navItems = [
   { view: 'settings', label: 'Settings', Icon: Settings },
 ] as const;
 
-export function WorkspaceRail({ teams, teamId, view, memberCount, menus, openLink, onCreate, actions }: {
+export function WorkspaceRail({ teams, teamId, view, memberCount, menus, onCreate, actions }: {
   teams: TeamMembership[];
   teamId: string;
   view: TeamView;
   memberCount?: number;
   menus: WorkspaceMenus;
-  openLink: OpenLink;
   onCreate: () => void;
   actions: ReactNode;
 }) {
@@ -28,7 +27,7 @@ export function WorkspaceRail({ teams, teamId, view, memberCount, menus, openLin
 
   return (
     <aside className="team-rail" aria-label="Workspace sidebar">
-      <a href={teamsPath} onClick={event => openLink(event, teamsPath)} aria-label="Teamisty home" className="rounded-lg">
+      <a href={teamsPath} aria-label="Teamisty home" className="rounded-lg">
         <TeamistyMark compact />
       </a>
       <div className="team-rail-rule" />
@@ -41,8 +40,7 @@ export function WorkspaceRail({ teams, teamId, view, memberCount, menus, openLin
             <ul className="team-switch-list">
               {teams.map(({ team }) => (
                 <li key={team.id}>
-                  <a href={teamPath(team.id)} className="team-popover-item" aria-current={team.id === teamId ? 'true' : undefined}
-                    onClick={event => { openLink(event, teamPath(team.id)); close(); }}>
+                  <a href={teamPath(team.id)} className="team-popover-item" aria-current={team.id === teamId ? 'true' : undefined}>
                     <Avatar name={team.name} />
                     <span className="min-w-0 flex-1 break-words">{team.name}</span>
                     {team.id === teamId && <Check size={16} className="shrink-0 text-app-accent" aria-hidden="true" />}
@@ -51,7 +49,7 @@ export function WorkspaceRail({ teams, teamId, view, memberCount, menus, openLin
               ))}
             </ul>
             <div className="team-popover-divider" />
-            <a href={teamsPath} className="team-popover-item" onClick={event => { openLink(event, teamsPath); close(); }}>
+            <a href={teamsPath} className="team-popover-item">
               <Users size={17} aria-hidden="true" /> View all teams
             </a>
             <button type="button" className="team-popover-item" onClick={() => { close(true); onCreate(); }}>
@@ -63,7 +61,6 @@ export function WorkspaceRail({ teams, teamId, view, memberCount, menus, openLin
       <nav className="grid w-full gap-1" aria-label="Team navigation">
         {navItems.map(({ view: target, label, Icon }) => (
           <a key={target} className="team-nav-item" href={teamPath(teamId, target)}
-            onClick={event => openLink(event, teamPath(teamId, target))}
             aria-current={view === target ? 'page' : undefined}>
             <span className="team-nav-icon">
               <Icon size={19} aria-hidden="true" />

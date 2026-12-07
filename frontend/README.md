@@ -6,7 +6,7 @@ For local signup and sign-in, start User & Team with its migrated database. Set 
 
 The frontend keeps the access token in memory. It restores the session through the HTTP-only refresh cookie on reload, renews the access token after its lifetime, and revokes the refresh session on sign-out.
 
-After sign-in, `/teams` opens the searchable team directory with its own top bar. Team cards include the member count, an initials preview, the team update time, and the open task count when Task Service is reachable. The list API returns these fields together. Selecting a team opens `/teams/:teamId/board`. Use the sidebar to switch teams or open `/teams/:teamId/members` and `/teams/:teamId/settings`. The account menu offers System, Light, and Dark themes.
+After sign-in, `/teams` opens the team directory with its own top bar. Team cards include the member count, an initials preview, the team update time, and the open task count when Task Service is reachable. The list API returns these fields together. Selecting a team opens `/teams/:teamId/board`. Use the sidebar to switch teams or open `/teams/:teamId/members` and `/teams/:teamId/settings`. The account menu offers System, Light, and Dark themes.
 
 The shared notification bell sits in the directory top bar and team sidebar. Every 15 seconds while the browser tab is visible, it checks invitations and the activity unread count. Set `VITE_NOTIFICATION_API_BASE_URL=http://localhost:3003` for direct local development or to the public API prefix when using a gateway. Notification Service verifies the same access tokens as User & Team. Task read state is stored by Notification Service. Invitation actions use User & Team, with read flags stored by this browser.
 
@@ -39,14 +39,15 @@ The authentication screens share a rounded white card with a soft shadow. Open `
 
 ### Typography and colors
 
-Use bundled **Inter**, followed by `system-ui` and `sans-serif`. Use weights 400–800 for body text, form controls, and headings.
+Use bundled **Inter** for the app and **Google Sans** for All teams, followed by `system-ui` and `sans-serif`.
 
 | Purpose | Hex |
 | --- | --- |
 | Page background | `#F6F5FA` |
 | Card and input surfaces | `#FFFFFF` |
-| Primary text and button | `#1B1B1D` |
-| Primary button hover | `#34313F` |
+| Primary text | `#1B1B1D` |
+| Primary button | `#18181B` |
+| Primary button hover | `#3F3F46` |
 | Secondary text, muted text, and hints | `#4F4C5E`, `#5E5B6B`, `#6B6878` |
 | Placeholder text | `#777484` |
 | Input and secondary button borders | `#DAD8E0` |
@@ -57,7 +58,7 @@ Use bundled **Inter**, followed by `system-ui` and `sans-serif`. Use weights 400
 ### Components and accessibility
 
 - Use the bundled [Teamisty logo](src/assets/logo.png) in the form card and workspace sidebar.
-- Use 52px authentication inputs and buttons with a 12px radius. Use workspace controls with a 6px radius and cards and dialogs with an 8–12px radius.
+- Use a 44px height and 12px corner radius for standard buttons and inputs. Use a 16px corner radius for cards, panels, and dialogs.
 - Keep form labels visible. Announce field errors and link them to their inputs. Placeholder text has at least 4.5:1 contrast on white.
 - Keep Lucide icons for interface controls. Use the official multicolour Google mark on the Google sign-in button. [Google Identity branding guide](https://developers.google.com/identity/branding-guidelines)
 - Use Animate UI for interface animations. Sign-in and signup open without entrance motion. Switching forms uses its entrance and height effects while keeping the Kanban illustration still. Follow the browser's reduced-motion preference. [Animate UI Effect](https://animate-ui.com/docs/primitives/animate-ui/effect) · [Animate UI Auto Height](https://animate-ui.com/docs/primitives/animate-ui/auto-height)

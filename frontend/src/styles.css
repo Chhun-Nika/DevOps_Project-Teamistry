@@ -28,9 +28,11 @@
   --color-app-border: #e7e5e4;
   --color-app-outline: #d6d3d1;
   --color-app-accent: #5b4bdb;
+  --color-action: #18181b;
+  --color-action-hover: #3f3f46;
+  --spacing-control: 44px;
   --radius-control: 12px;
-  --radius-column: 16px;
-  --radius-auth-card: 24px;
+  --radius-surface: 16px;
   --radius-pill: 99px;
   --shadow-auth-card: 0 20px 50px rgba(30, 20, 70, .10);
   --shadow-preview-card: 0 1px 3px rgba(30, 20, 70, .08);
@@ -99,7 +101,7 @@
     align-self: flex-start;
     gap: 10px;
     padding: 12px;
-    border-radius: var(--radius-column);
+    border-radius: var(--radius-surface);
     background: var(--color-board-column);
   }
 
@@ -165,7 +167,7 @@
     width: 100%;
     max-width: 480px;
     padding: 36px 32px;
-    border-radius: var(--radius-auth-card);
+    border-radius: var(--radius-surface);
     background: var(--color-surface);
     box-shadow: var(--shadow-auth-card);
   }
@@ -178,7 +180,7 @@
   .field-input {
     --field-zoom: 1;
     width: 100%;
-    height: calc(52px / var(--field-zoom));
+    height: calc(var(--spacing-control) / var(--field-zoom));
     padding-inline: calc(16px / var(--field-zoom));
     border: calc(1.5px / var(--field-zoom)) solid var(--color-line);
     border-radius: calc(var(--radius-control) / var(--field-zoom));
@@ -221,20 +223,29 @@
   }
 
   .primary-button,
-  .secondary-button {
-    @apply flex w-full items-center justify-center gap-3 rounded-control px-4 text-base font-semibold
-      transition-colors duration-150 disabled:cursor-wait disabled:opacity-65;
-    min-height: 52px;
+  .secondary-button,
+  .workspace-button {
+    @apply inline-flex min-h-control items-center justify-center gap-2 rounded-control border px-4
+      text-sm font-semibold transition-colors duration-150 disabled:cursor-default disabled:opacity-60;
   }
 
-  .primary-button {
-    @apply bg-ink text-white hover:bg-hover;
+  .primary-button,
+  .secondary-button { @apply w-full; }
+
+  .secondary-button { @apply border-line bg-surface text-ink hover:bg-canvas; }
+  .workspace-button { @apply border-app-outline bg-surface hover:bg-app-subtle; }
+
+  .primary-button,
+  .workspace-button-primary {
+    @apply border-action bg-action text-white;
+    border-color: var(--team-primary-border, var(--color-action));
   }
 
-  .secondary-button {
-    @apply bg-surface text-ink hover:bg-canvas;
-    border: 1.5px solid var(--color-line);
-  }
+  .primary-button:hover:not(:disabled),
+  .workspace-button-primary:hover:not(:disabled) { @apply bg-action-hover; }
+
+  .primary-button:disabled,
+  .workspace-button-primary:disabled { @apply bg-action; }
 
   @media (width < 900px) {
     .auth-page { min-height: 100dvh; padding-inline: 16px; }
@@ -284,41 +295,41 @@
   .team-app :focus-visible { outline: 2px solid var(--color-app-accent); outline-offset: 2px; }
 
   .team-shell {
-    @apply grid min-h-dvh bg-app-canvas text-app-ink;
+    @apply grid min-h-dvh bg-surface text-app-ink;
     grid-template-columns: 72px minmax(0, 1fr);
   }
 
   .team-rail {
-    @apply sticky top-0 z-20 flex h-dvh flex-col items-center gap-3 border-r border-app-border bg-surface px-1 py-3;
+    @apply sticky top-0 z-20 flex h-dvh flex-col items-center gap-3 border-r border-app-border bg-app-canvas px-1 py-3;
   }
 
   .team-rail-rule { @apply h-px w-8 shrink-0 bg-app-border; }
 
   .team-rail-trigger {
-    @apply grid size-10 place-items-center rounded-lg text-app-secondary hover:bg-app-subtle;
+    @apply grid size-10 place-items-center rounded-control text-app-secondary hover:bg-app-subtle;
   }
 
   .team-avatar {
-    @apply grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-app-accent;
+    @apply grid size-9 shrink-0 place-items-center rounded-control text-sm font-bold text-app-accent;
     background: var(--team-accent-surface);
   }
 
   .team-avatar-person { @apply rounded-full bg-app-subtle text-app-secondary; }
 
   .team-nav-item {
-    @apply grid justify-items-center gap-0.5 rounded-md py-1 text-[10px] font-semibold text-app-muted hover:text-app-ink;
+    @apply grid justify-items-center gap-0.5 rounded-control py-1 text-[10px] font-semibold text-app-muted hover:text-app-ink;
   }
 
-  .team-nav-icon { @apply relative grid h-8 w-10 place-items-center rounded-lg; }
+  .team-nav-icon { @apply relative grid h-8 w-10 place-items-center rounded-control; }
   .team-nav-item:hover .team-nav-icon { @apply bg-app-subtle; }
   .team-nav-item[aria-current="page"], .team-nav-item[aria-current="page"] .team-nav-icon { color: var(--color-app-accent); }
   .team-nav-item[aria-current="page"] .team-nav-icon { background: var(--team-accent-surface); }
   .team-member-count {
-    @apply absolute -top-1 -right-1 min-w-4 rounded-full border border-surface bg-app-subtle px-0.5 text-center text-[9px] leading-3 text-app-secondary;
+    @apply absolute -top-1 -right-1 min-w-4 rounded-full border border-app-canvas bg-app-subtle px-0.5 text-center text-[9px] leading-3 text-app-secondary;
   }
 
   .team-popover {
-    @apply absolute top-0 left-full z-30 grid max-h-[70dvh] max-w-[calc(100vw_-_72px)] gap-1 overflow-y-auto rounded-xl border border-app-border bg-surface p-1.5;
+    @apply absolute top-0 left-full z-30 grid max-h-[70dvh] max-w-[calc(100vw_-_72px)] gap-1 overflow-y-auto rounded-surface border border-app-border bg-surface p-1.5;
     width: 232px;
     margin-left: 10px;
     box-shadow: var(--team-shadow);
@@ -327,7 +338,6 @@
   .team-popover-rail-up { @apply top-auto bottom-0; }
   .team-popover-header { @apply top-full right-0 left-auto mt-2 ml-0; }
   .workspace-account-trigger .team-avatar { @apply size-8; }
-  .team-directory-topbar .workspace-account-trigger { @apply size-8; }
 
   .notification-trigger { @apply relative; }
   .notification-count {
@@ -347,7 +357,7 @@
   .notification-state { @apply px-3 py-5 text-center text-sm text-app-muted; }
 
   .team-popover-heading { @apply px-2 py-1 text-xs font-semibold text-app-muted; }
-  .team-popover-item { @apply flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-app-subtle; }
+  .team-popover-item { @apply flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm hover:bg-app-subtle; }
   .team-popover-item .team-avatar { @apply size-7 text-xs; }
   .team-popover-divider { @apply my-0.5 border-t border-app-border; }
   .team-switch-list { @apply max-h-[30dvh] overflow-y-auto; }
@@ -355,63 +365,128 @@
   .team-content { @apply min-w-0 px-4 py-5 sm:px-8 sm:py-7; }
   .team-page-header { @apply grid gap-2 border-b border-app-border pb-4; }
   .team-breadcrumb { @apply inline-flex w-fit items-center gap-0.5 rounded-sm text-sm text-app-muted hover:text-app-accent; }
-  .team-directory-shell { @apply min-h-dvh bg-app-canvas text-app-ink; }
-  .team-directory-topbar {
-    @apply relative z-20 flex h-14 items-center justify-between gap-3 border-b border-app-border bg-surface px-4 sm:px-12;
+  .team-app.team-directory-shell {
+    --color-app-ink: #17142b;
+    --color-app-muted: #6b6885;
+    --color-app-icon: #6b6885;
+    --color-app-subtle: #f7f6ff;
+    --color-app-border: #e9e6f4;
+    --color-app-outline: #d9d4e9;
+    --color-app-accent: #5b45e0;
+    --team-accent-surface: #efecff;
+    --directory-accent-ink: #3f2db8;
+    --directory-gold-surface: #fff4d1;
+    --directory-gold-ink: #765400;
+    --directory-card-shadow: 0 1px 3px rgb(23 20 43 / 3%), 0 4px 12px -8px rgb(91 69 224 / 10%);
+    --directory-card-hover: 0 3px 10px -4px rgb(23 20 43 / 7%), 0 8px 18px -12px rgb(91 69 224 / 15%);
+    --directory-page-padding: clamp(32px, 4vw, 48px);
+    @apply relative min-h-dvh bg-surface text-app-ink;
+    font-family: "Google Sans Variable", var(--font-sans);
   }
-  .team-directory-content { @apply px-4 pt-10 pb-8 sm:px-12; }
-  .team-directory { @apply grid gap-6; }
-  .team-directory-heading { @apply flex flex-wrap items-center justify-between gap-x-6 gap-y-4; }
-  .team-directory-controls { @apply flex w-full items-center gap-2 sm:w-auto sm:gap-3; }
-  .team-directory-controls .team-search { @apply w-full max-w-60 sm:w-60; }
-  .team-directory-controls .workspace-button { @apply shrink-0; }
+
+  .team-app.team-directory-shell[data-theme="dark"] {
+    --color-surface: #141225;
+    --color-app-ink: #f3f1ff;
+    --color-app-muted: #aaa6c7;
+    --color-app-icon: #aaa6c7;
+    --color-app-subtle: #201c39;
+    --color-app-border: #342e54;
+    --color-app-outline: #50486e;
+    --color-app-accent: #a397ff;
+    --team-accent-surface: #2d2755;
+    --directory-accent-ink: #c9c0ff;
+    --directory-gold-surface: #3a3217;
+    --directory-gold-ink: #ffd772;
+    --directory-card-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+    --directory-card-hover: 0 4px 12px -7px rgb(0 0 0 / 24%);
+  }
+
+  .team-directory-topbar {
+    @apply sticky top-0 z-20 flex min-h-[70px] items-center justify-between gap-3;
+    padding-inline: var(--directory-page-padding);
+    background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
+  }
+  .team-directory-brand { @apply inline-flex items-center gap-3 rounded-control text-[19px] font-bold tracking-tight; }
+  .team-directory-topbar .notification-trigger,
+  .team-directory-topbar .workspace-account-trigger { @apply size-[42px]; }
+  .team-directory-topbar .notification-trigger { @apply rounded-control border border-app-border bg-surface hover:bg-app-subtle; }
+  .team-directory-topbar .workspace-account-trigger .team-avatar {
+    @apply size-[38px] border-2 border-surface text-sm text-white;
+    background: #5b45e0;
+    box-shadow: 0 0 0 1px var(--color-app-border);
+  }
+
+  .team-directory-content {
+    @apply w-full pt-9 pb-20;
+    padding-inline: var(--directory-page-padding);
+  }
+  .team-directory { @apply grid gap-8; }
+  .team-directory-heading { @apply flex flex-wrap items-center justify-between gap-5; }
+  .team-directory-title { @apply leading-tight font-bold tracking-tight; font-size: clamp(24px, 3vw, 30px); }
+  .team-directory-create { @apply shrink-0; }
   .team-card-grid {
-    @apply grid gap-4;
-    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    @apply grid gap-5;
+    grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr));
   }
   .team-card {
-    @apply relative flex h-full min-h-44 w-full flex-col gap-3.5 rounded-xl border border-app-border bg-surface p-[18px]
-      motion-safe:transition-[border-color,box-shadow] motion-safe:duration-150;
+    @apply relative flex h-full min-h-[210px] w-full flex-col gap-4 rounded-surface border border-app-border bg-surface p-5;
+    box-shadow: var(--directory-card-shadow);
   }
-  a.team-card:hover, .team-card-create:hover {
-    @apply border-app-accent;
-    box-shadow: 0 4px 18px color-mix(in srgb, var(--color-app-accent) 14%, transparent);
-  }
+  a.team-card:hover, .team-card-create:hover { border-color: color-mix(in srgb, var(--color-app-accent) 40%, var(--color-app-border)); }
+  a.team-card:hover { box-shadow: var(--directory-card-hover); }
   .team-card-heading { @apply flex items-center gap-3; }
-  .team-card-heading > .team-avatar { @apply size-10; }
-  .team-card-stats { @apply flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-app-muted; }
-  .team-card-footer { @apply mt-auto flex min-h-8 items-center justify-between border-t border-app-border pt-2.5; }
+  .team-card-heading > .team-avatar { @apply size-[52px] rounded-control text-xl font-bold; color: var(--directory-accent-ink); }
+  .team-card[data-tone="gold"] .team-card-heading > .team-avatar {
+    background: var(--directory-gold-surface);
+    color: var(--directory-gold-ink);
+  }
+  .team-card[data-tone="ink"] .team-card-heading > .team-avatar { @apply bg-app-ink text-surface; }
+  .team-card-arrow {
+    @apply grid size-[34px] shrink-0 place-items-center rounded-control bg-app-subtle text-app-muted;
+  }
+  .team-card:hover .team-card-arrow { @apply bg-app-accent text-surface; }
+  .team-card-stats { @apply flex flex-wrap gap-2 text-app-muted; }
+  .team-card-chip { @apply inline-flex items-center gap-1.5 rounded-full bg-app-subtle px-2.5 py-1 text-xs font-medium; }
+  .team-card-chip[data-active="true"] { background: var(--team-accent-surface); color: var(--directory-accent-ink); }
+  .team-card-task-dot { @apply size-1.5 rounded-full bg-app-outline; }
+  .team-card-chip[data-active="true"] .team-card-task-dot { @apply bg-app-accent; }
+  .team-card-footer { @apply mt-auto flex min-h-8 items-center justify-between gap-2 border-t border-app-border pt-3.5; }
   .team-avatar-stack { @apply flex items-center; }
-  .team-avatar-stack > span + span { @apply -ml-1.5; }
+  .team-avatar-stack > span + span { @apply -ml-2; }
   .team-avatar-stack .team-avatar, .team-card-overflow {
-    @apply grid size-7 shrink-0 place-items-center rounded-full border-2 border-surface text-[10px];
+    @apply grid size-8 shrink-0 place-items-center rounded-full border-2 border-surface text-[10px];
   }
-  .team-card-overflow { @apply w-auto min-w-7 bg-app-subtle px-1 font-semibold text-app-secondary; }
+  .team-card-overflow { @apply w-auto min-w-8 bg-app-subtle px-1 font-semibold text-app-secondary; }
+  .team-card .team-role { @apply px-3 py-1.5; }
+  .team-card .team-role-owner { color: var(--directory-accent-ink); }
   .team-card-create {
-    @apply flex-row items-center justify-center gap-2 border-dashed bg-transparent text-sm font-semibold text-app-muted hover:text-app-accent;
+    @apply items-center justify-center gap-3 border-dashed bg-app-subtle text-base font-bold;
+    border-color: color-mix(in srgb, var(--color-app-accent) 28%, var(--color-app-border));
+    color: var(--directory-accent-ink);
+    box-shadow: none;
   }
+  .team-card-create:hover { background: var(--team-accent-surface); }
+  .team-card-create-icon { @apply grid size-12 place-items-center rounded-control bg-surface; box-shadow: var(--directory-card-shadow); }
   .team-card-skeleton { @apply motion-safe:animate-pulse; }
-  .team-directory-state { @apply py-12 text-center text-sm text-app-muted; }
+  .team-directory-state { @apply py-8 text-center text-sm text-app-muted; }
   .team-directory-empty { @apply grid justify-items-center gap-4; }
+  .team-directory-shell .team-dialog { @apply max-w-[420px]; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .team-card { transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
+    .team-card:hover { transform: translateY(-3px); }
+    .team-card-create-icon { transition: transform 200ms ease; }
+    .team-card-create:hover .team-card-create-icon { transform: rotate(12deg); }
+  }
+
   .team-role { @apply shrink-0 rounded-full bg-app-subtle px-2 py-0.5 text-xs font-semibold text-app-secondary; }
   .team-role-owner { @apply text-app-accent; background: var(--team-accent-surface); }
 
-  .workspace-surface { @apply overflow-hidden rounded-[10px] border border-app-border bg-surface; }
-  .workspace-button {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-app-outline bg-surface
-      px-3 text-sm font-semibold transition-colors duration-150 hover:bg-app-subtle disabled:cursor-default disabled:opacity-60;
-  }
-  .workspace-button-primary {
-    border-color: var(--team-primary-border);
-    background: #18181b;
-    color: #fff;
-  }
-  .workspace-button-primary:hover:not(:disabled) {
-    background: #3f3f46;
-  }
-  .workspace-button-primary:disabled { background: #18181b; }
+  .workspace-surface { @apply overflow-hidden rounded-surface border border-app-border bg-surface; }
   .workspace-input {
-    @apply h-9 w-full min-w-0 rounded-md border border-app-outline bg-surface px-3 text-sm placeholder:text-app-muted;
+    @apply h-control w-full min-w-0 rounded-control border border-app-outline bg-surface px-3 text-sm placeholder:text-app-muted;
   }
   .team-app .workspace-input:focus {
     border-color: var(--color-app-accent);
@@ -420,12 +495,12 @@
   }
   .workspace-input:disabled { @apply bg-app-subtle text-app-muted; }
   .team-dialog {
-    @apply m-auto max-h-[calc(100dvh_-_32px)] w-[calc(100%_-_32px)] max-w-md rounded-xl border border-app-border bg-surface p-0 text-app-ink;
+    @apply m-auto max-h-[calc(100dvh_-_32px)] w-[calc(100%_-_32px)] max-w-md rounded-surface border border-app-border bg-surface p-0 text-app-ink;
     box-shadow: var(--team-shadow);
   }
   .team-dialog::backdrop { background: #0007; }
   .team-toast {
-    @apply fixed right-4 bottom-4 z-30 max-w-[calc(100vw_-_88px)] break-words rounded-lg border border-app-border bg-surface px-4 py-3 text-sm;
+    @apply fixed right-4 bottom-4 z-30 max-w-[calc(100vw_-_88px)] break-words rounded-surface border border-app-border bg-surface px-4 py-3 text-sm;
     box-shadow: var(--team-shadow);
   }
 
@@ -443,7 +518,7 @@
   @media (width >= 780px) {
     .team-settings-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
-  .team-danger-zone { border: 1px solid var(--team-danger-border); @apply rounded-[10px] bg-surface; }
+  .team-danger-zone { border: 1px solid var(--team-danger-border); @apply rounded-surface bg-surface; }
   .team-danger-button { @apply text-error; border-color: var(--team-danger-border); }
 
   .team-kanban { @apply min-w-0; }
@@ -452,7 +527,7 @@
   .board-toolbar .workspace-button { @apply shrink-0; }
   .board-columns { @apply flex items-stretch gap-3 overflow-x-auto p-1 -mx-1 pb-3; }
   .board-column {
-    @apply flex min-h-80 min-w-[260px] flex-col gap-2 rounded-lg border border-app-border bg-app-subtle/60 p-2.5;
+    @apply flex min-h-80 min-w-[260px] flex-col gap-2 rounded-surface border border-app-border bg-app-subtle/60 p-2.5;
     flex: 1 1 260px;
   }
   .board-column[data-over="true"] {
@@ -463,12 +538,12 @@
   .board-column-header { @apply flex items-center justify-between gap-1; }
   .board-column-header h2 { @apply flex items-center gap-2 text-sm font-bold; }
   .board-count { @apply rounded-full bg-app-subtle px-1.5 py-0.5 text-xs font-medium text-app-muted; }
-  .board-add-icon, .board-add-task { @apply inline-flex items-center gap-1.5 rounded-md px-2 text-app-muted hover:bg-app-subtle hover:text-app-ink; }
+  .board-add-icon, .board-add-task { @apply inline-flex items-center gap-1.5 rounded-control px-2 text-app-muted hover:bg-app-subtle hover:text-app-ink; }
   .board-add-icon { @apply size-8 justify-center; }
   .board-add-task { @apply mt-auto min-h-8 w-full text-sm; }
   .board-cards { @apply grid gap-2; }
   .board-card {
-    @apply grid w-full cursor-grab gap-2 rounded-lg border border-app-border bg-app-canvas px-3 py-2.5 text-left;
+    @apply grid w-full cursor-grab gap-2 rounded-surface border border-app-border bg-surface px-3 py-2.5 text-left;
     touch-action: none;
   }
   .board-card:hover { border-color: var(--color-app-accent); }
@@ -489,7 +564,7 @@
     color: var(--color-app-accent);
   }
   .board-skeleton span {
-    @apply h-16 rounded-lg bg-surface;
+    @apply h-16 rounded-surface bg-surface;
     background-image: linear-gradient(100deg, transparent 30%, var(--color-app-subtle) 50%, transparent 70%);
     background-size: 220% 100%;
   }
@@ -502,15 +577,23 @@
   .board-field { @apply grid gap-1.5 text-sm font-semibold; }
   .board-field .workspace-input { @apply font-normal; }
   .board-dialog-actions { @apply flex flex-wrap items-center justify-end gap-2; }
-  .board-delete { @apply mr-auto min-h-9 rounded-md px-2 text-sm font-semibold text-error hover:bg-app-subtle; }
+  .board-delete { @apply mr-auto min-h-9 rounded-control px-2 text-sm font-semibold text-error hover:bg-app-subtle; }
   .team-kanban .team-toast { @apply right-auto left-1/2 -translate-x-1/2; }
-  .board-load-error { @apply flex flex-wrap items-center gap-3 rounded-lg border border-app-border bg-surface p-4 text-sm; }
+  .board-load-error { @apply flex flex-wrap items-center gap-3 rounded-surface border border-app-border bg-surface p-4 text-sm; }
 
   @media (width < 640px) {
     .team-shell { grid-template-columns: 60px minmax(0, 1fr); }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .team-app .workspace-button { transition: none; }
+    .primary-button, .secondary-button, .workspace-button { transition: none; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 240ms;
+    animation-timing-function: ease-out;
   }
 }

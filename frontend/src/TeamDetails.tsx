@@ -6,7 +6,7 @@ import type { TeamMember, TeamMembership, UserProfile } from './user-team-api';
 import { TeamBoard } from './TeamBoard';
 import { InviteTeammateForm } from './WorkspaceInvitations';
 import { Avatar, RoleBadge, teamsPath, WorkspaceDialog } from './workspace-ui';
-import type { OpenLink, TeamView } from './workspace-ui';
+import type { TeamView } from './workspace-ui';
 
 type Confirmation = { type: 'remove' | 'transfer'; member: TeamMember } | { type: 'delete' };
 type TeamAction = Confirmation | { type: 'role'; member: TeamMember; role: 'LEADER' | 'MEMBER' };
@@ -51,12 +51,11 @@ function ConfirmTeamAction({ action, teamName, onCancel, onConfirm }: {
   );
 }
 
-export function TeamDetails({ accessToken, teamId, view, user, openLink, onUpdate, onDelete }: {
+export function TeamDetails({ accessToken, teamId, view, user, onUpdate, onDelete }: {
   accessToken: string;
   teamId: string;
   view: TeamView;
   user: UserProfile;
-  openLink: OpenLink;
   onUpdate: (team: TeamMembership, memberCount?: number) => void;
   onDelete: (teamId: string) => void;
 }) {
@@ -109,7 +108,7 @@ export function TeamDetails({ accessToken, teamId, view, user, openLink, onUpdat
   }, [view]);
 
   const breadcrumb = (
-    <a className="team-breadcrumb" href={teamsPath} onClick={event => openLink(event, teamsPath)}>
+    <a className="team-breadcrumb" href={teamsPath}>
       <ChevronLeft size={15} aria-hidden="true" /> All teams
     </a>
   );
