@@ -6,9 +6,10 @@ import type { CollisionDetection, DragEndEvent, KeyboardCoordinateGetter } from 
 import { Plus, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { BoardTaskDialog, priorityNames, statusName } from './BoardTaskDialog';
-import { createTask, deleteTask, editTask, loadBoard, moveTask } from './task-api';
-import type { Board, BoardAssignee, BoardStatus, BoardTask, TaskFields, TaskRecord } from './task-api';
+import { BoardTaskPanel, priorityNames, statusName } from './BoardTaskPanel';
+import { assignTask, createTask, deleteTask, editTask, loadBoard, moveTask } from './task-api';
+import type { Board, BoardAssignee, BoardStatus, BoardTask, TaskFields } from './task-api';
+import type { TeamMember } from './user-team-api';
 
 const columnCollision: CollisionDetection = args =>
   args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
@@ -105,8 +106,8 @@ function BoardSkeleton() {
   );
 }
 
-export function TeamBoard({ teamId, accessToken, currentUser }: {
-  teamId: string; accessToken: string; currentUser: BoardAssignee;
+export function TeamBoard({ teamId, accessToken, currentUser, members, canAssign }: {
+  teamId: string; accessToken: string; currentUser: BoardAssignee; members?: TeamMember[]; canAssign: boolean;
 }) {
   const [board, setBoard] = useState<Board>();
   const [error, setError] = useState('');
@@ -189,23 +190,48 @@ export function TeamBoard({ teamId, accessToken, currentUser }: {
     }
   }
 
-  function updateCard(id: string, fields: Partial<TaskRecord>) {
+  function updateCard(id: string, fields: Partial<BoardTask>) {
     setBoard(current => current && {
       ...current, tasks: current.tasks.map(task => task.id === id ? { ...task, ...fields } : task),
     });
   }
 
-  async function save(fields: TaskFields) {
+  const assignees = [currentUser, ...(members ?? []).filter(member => member.userId !== currentUser.id).map(member => {
+    const name = member.displayName?.trim() || member.username;
+    return { id: member.userId, name, avatar: Array.from(name)[0]?.toLocaleUpperCase() ?? '' };
+  })];
+  const editedTask = board?.tasks.find(task => task.id === editor?.task?.id);
+
+  async function save(fields: TaskFields, assigneeId: string) {
     if (editor?.task) {
-      const id = editor.task.id;
-      updateCard(id, await editTask(accessToken, id, fields));
-      announce('Task updated');
+      if (!editedTask) throw new Error('This task is no longer on the board.');
+      const { id } = editedTask;
+      const assigneeChanged = canAssign && assigneeId !== editedTask.assigneeId;
+      if (assigneeChanged) {
+        const reassigned = await assignTask(accessToken, id, assigneeId);
+        updateCard(id, { ...reassigned, assignee: assignees.find(member => member.id === reassigned.assigneeId) ?? null });
+      }
+      const fieldsChanged = fields.title !== editedTask.title || fields.statusId !== editedTask.statusId ||
+        fields.priority !== editedTask.priority || fields.description !== (editedTask.description ?? null);
+      if (fieldsChanged) {
+        try {
+          updateCard(id, await editTask(accessToken, id, fields));
+        } catch (error) {
+          if (assigneeChanged) throw new Error('The assignee was updated. The other task changes could not be saved. Try saving again.', { cause: error });
+          throw error;
+        }
+      }
+      if (assigneeChanged || fieldsChanged) announce('Task updated');
       focusTask(id);
     } else {
-      const task = await createTask(accessToken, teamId, fields);
+      const task = await createTask(accessToken, teamId, {
+        ...fields,
+        description: fields.description ?? undefined,
+        assigneeId: canAssign ? assigneeId : undefined,
+      });
       setBoard(current => current && {
         ...current,
-        tasks: [...current.tasks, { ...task, label: 'Task', assignee: task.assigneeId === currentUser.id ? currentUser : null }],
+        tasks: [...current.tasks, { ...task, label: 'Task', assignee: assignees.find(member => member.id === task.assigneeId) ?? null }],
       });
       announce('Task created');
     }
@@ -261,8 +287,8 @@ export function TeamBoard({ teamId, accessToken, currentUser }: {
           </DragOverlay>
         </DndContext>
       )}
-      {editor && <BoardTaskDialog task={editor.task} initialStatusId={editor.statusId} statuses={statuses}
-        onClose={() => setEditor(undefined)} onSave={save} onDelete={remove} />}
+      {editor && <BoardTaskPanel task={editedTask ?? editor.task} initialStatusId={editor.statusId} statuses={statuses}
+        assignees={assignees} currentUser={currentUser} canAssign={canAssign} onClose={() => setEditor(undefined)} onSave={save} onDelete={remove} />}
       {toast && <p key={toast.key} className="team-toast" role={toast.error ? 'alert' : 'status'}>{toast.message}</p>}
     </section>
   );

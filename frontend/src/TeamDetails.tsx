@@ -186,7 +186,7 @@ export function TeamDetails({ accessToken, teamId, view, user, onUpdate, onDelet
       {notice && <p role="status" className="team-toast">{notice}</p>}
       {actionError && <p role="alert" className="text-sm text-error">{actionError}</p>}
       {view === 'board' && (
-        <TeamBoard teamId={teamId} accessToken={accessToken} currentUser={{
+        <TeamBoard teamId={teamId} accessToken={accessToken} members={members} canAssign={role !== 'MEMBER'} currentUser={{
           id: user.id,
           name: user.displayName?.trim() || user.username,
           avatar: Array.from(user.displayName?.trim() || user.username)[0]?.toLocaleUpperCase() ?? '',
