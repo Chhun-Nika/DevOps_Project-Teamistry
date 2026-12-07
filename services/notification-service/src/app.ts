@@ -4,11 +4,13 @@ import helmet from 'helmet';
 import { z } from 'zod';
 import { NotificationInboxService, NotificationNotFoundError, notificationEventTypes } from './inbox';
 import { hasServiceToken, readAccessSubject } from './request-auth';
+import { requestLogging } from './observability';
 
 export function createApp(inbox?: NotificationInboxService) {
 const app = express();
 
 app.use(helmet());
+app.use(requestLogging('notification-service'));
 app.use(cors());
 app.use(express.json());
 
