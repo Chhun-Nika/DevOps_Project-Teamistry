@@ -26,9 +26,16 @@
     uri strip_prefix /api
     reverse_proxy user-team-service:3001
   }
-  handle /api/teams/* {
-    uri strip_prefix /api
-    reverse_proxy user-team-service:3001
+  route /api/teams/* {
+    @taskTeam path_regexp taskTeam ^/api/teams/[^/]+/(board|tasks)$
+    handle @taskTeam {
+      uri strip_prefix /api
+      reverse_proxy task-service:3002
+    }
+    handle {
+      uri strip_prefix /api
+      reverse_proxy user-team-service:3001
+    }
   }
   handle /api/users/* {
     uri strip_prefix /api

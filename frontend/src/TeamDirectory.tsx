@@ -1,36 +1,40 @@
-import { ChevronRight, Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import '@fontsource-variable/google-sans';
+import { ChevronRight, Plus } from 'lucide-react';
 
 import { relativeTime } from './relative-time';
 import type { TeamMembership } from './user-team-api';
 import { Avatar, RoleBadge, teamPath } from './workspace-ui';
-import type { OpenLink } from './workspace-ui';
 
-function TeamCard({ membership, openLink }: { membership: TeamMembership; openLink: OpenLink }) {
+function TeamCard({ membership }: { membership: TeamMembership }) {
   const { team, role, summary } = membership;
   const path = teamPath(team.id);
-  const remaining = summary ? summary.memberCount - summary.members.length : 0;
+  const preview = summary?.members.slice(0, 4) ?? [];
+  const remaining = (summary?.memberCount ?? 0) - preview.length;
+  const tone = ['purple', 'gold', 'ink'][team.id.charCodeAt(team.id.length - 1) % 3];
   return (
-    <a className="team-card" href={path} onClick={event => openLink(event, path)}>
+    <a className="team-card" data-tone={tone} href={path}>
       <div className="team-card-heading">
         <Avatar name={team.name} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-semibold" title={team.name}>{team.name}</p>
+          <p className="truncate text-lg font-bold tracking-tight" title={team.name}>{team.name}</p>
           {summary && <p className="mt-0.5 text-sm text-app-muted">{summary.memberCount} {summary.memberCount === 1 ? 'member' : 'members'}</p>}
         </div>
-        <ChevronRight className="shrink-0 self-start text-app-icon" size={16} aria-hidden="true" />
+        <span className="team-card-arrow"><ChevronRight size={17} aria-hidden="true" /></span>
       </div>
       {summary && (
-        <p className="team-card-stats">
+        <div className="team-card-stats">
           {summary.openTaskCount !== undefined && (
-            <span>{summary.openTaskCount} {summary.openTaskCount === 1 ? 'open task' : 'open tasks'}</span>
+            <span className="team-card-chip" data-active={summary.openTaskCount > 0}>
+              <span className="team-card-task-dot" aria-hidden="true" />
+              {summary.openTaskCount} {summary.openTaskCount === 1 ? 'open task' : 'open tasks'}
+            </span>
           )}
-          <time dateTime={summary.updatedAt}>Updated {relativeTime(summary.updatedAt).toLowerCase()}</time>
-        </p>
+          <time className="team-card-chip" dateTime={summary.updatedAt}>Updated {relativeTime(summary.updatedAt).toLowerCase()}</time>
+        </div>
       )}
       <div className="team-card-footer">
         <div className="team-avatar-stack" aria-hidden="true">
-          {summary?.members.map(member => (
+          {preview.map(member => (
             <span key={member.id} title={member.displayName || member.username}>
               <Avatar name={member.displayName || member.username} person />
             </span>
@@ -43,19 +47,15 @@ function TeamCard({ membership, openLink }: { membership: TeamMembership; openLi
   );
 }
 
-export function TeamDirectory({ teams, error, onRetry, onCreate, openLink }: {
+export function TeamDirectory({ teams, error, onRetry, onCreate }: {
   teams?: TeamMembership[];
   error: string;
   onRetry: () => void;
   onCreate: () => void;
-  openLink: OpenLink;
 }) {
-  const [search, setSearch] = useState('');
-  const query = search.trim().toLocaleLowerCase();
-  const matches = teams?.filter(({ team }) => team.name.toLocaleLowerCase().includes(query));
   const createTeam = (
-    <button className="workspace-button workspace-button-primary" type="button" onClick={onCreate}>
-      <Plus size={16} aria-hidden="true" /> Create team
+    <button className="workspace-button workspace-button-primary team-directory-create" type="button" onClick={onCreate}>
+      <Plus size={18} aria-hidden="true" /> Create team
     </button>
   );
 
@@ -63,18 +63,10 @@ export function TeamDirectory({ teams, error, onRetry, onCreate, openLink }: {
     <section className="team-directory" aria-labelledby="directory-title">
       <div className="team-directory-heading">
         <div>
-          <h1 id="directory-title" className="text-[22px] leading-tight font-bold tracking-tight">All teams</h1>
-          <p className="mt-1 text-sm text-app-muted">Pick a team to open its board.</p>
+          <h1 id="directory-title" className="team-directory-title">All teams</h1>
+          <p className="mt-2 text-base text-app-muted">Pick a team to open its board.</p>
         </div>
-        <div className="team-directory-controls">
-          <label className="team-search">
-            <Search size={16} aria-hidden="true" />
-            <span className="sr-only">Find a team</span>
-            <input className="workspace-input" type="search" placeholder="Find a team" value={search}
-              onChange={event => setSearch(event.target.value)} />
-          </label>
-          {createTeam}
-        </div>
+        {createTeam}
       </div>
       {error && (
         <div className="flex flex-wrap items-center gap-3">
@@ -98,23 +90,21 @@ export function TeamDirectory({ teams, error, onRetry, onCreate, openLink }: {
           </div>
         </>
       )}
-      {matches?.length === 0 && query && <p role="status" className="team-directory-state">No teams match your search.</p>}
-      {teams?.length === 0 && !query && !error && (
+      {teams?.length === 0 && !error && (
         <div className="team-directory-state team-directory-empty">
           <p>You don’t belong to any teams yet.</p>
           {createTeam}
         </div>
       )}
-      {Boolean(matches?.length) && (
+      {Boolean(teams?.length) && (
         <ul className="team-card-grid" aria-label="Teams">
-          {matches?.map(item => <li key={item.team.id}><TeamCard membership={item} openLink={openLink} /></li>)}
-          {!query && (
-            <li>
-              <button className="team-card team-card-create" type="button" onClick={onCreate}>
-                <Plus size={18} aria-hidden="true" /> Create team
-              </button>
-            </li>
-          )}
+          {teams?.map(item => <li key={item.team.id}><TeamCard membership={item} /></li>)}
+          <li>
+            <button className="team-card team-card-create" type="button" onClick={onCreate}>
+              <span className="team-card-create-icon"><Plus size={22} aria-hidden="true" /></span>
+              Create team
+            </button>
+          </li>
         </ul>
       )}
     </section>

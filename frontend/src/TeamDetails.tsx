@@ -1,11 +1,12 @@
-import { ChevronLeft, LayoutDashboard, Plus, Search } from 'lucide-react';
+import { ChevronLeft, Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, changeTeamMemberRole, collectTeamPages, deleteTeam, getTeam, listTeamMembers, removeTeamMember, transferTeamOwnership } from './user-team-api';
-import type { TeamMember, TeamMembership } from './user-team-api';
+import type { TeamMember, TeamMembership, UserProfile } from './user-team-api';
+import { TeamBoard } from './TeamBoard';
 import { InviteTeammateForm } from './WorkspaceInvitations';
 import { Avatar, RoleBadge, teamsPath, WorkspaceDialog } from './workspace-ui';
-import type { OpenLink, TeamView } from './workspace-ui';
+import type { TeamView } from './workspace-ui';
 
 type Confirmation = { type: 'remove' | 'transfer'; member: TeamMember } | { type: 'delete' };
 type TeamAction = Confirmation | { type: 'role'; member: TeamMember; role: 'LEADER' | 'MEMBER' };
@@ -50,39 +51,11 @@ function ConfirmTeamAction({ action, teamName, onCancel, onConfirm }: {
   );
 }
 
-function TeamBoard({ provisioning }: { provisioning: boolean }) {
-  if (!provisioning) {
-    return (
-      <section className="team-board-empty">
-        <span className="team-board-empty-icon"><LayoutDashboard size={21} aria-hidden="true" /></span>
-        <h2 className="font-semibold">Board tasks are unavailable</h2>
-        <p className="text-sm text-app-muted">This workspace can’t load tasks yet.</p>
-      </section>
-    );
-  }
-
-  return (
-    <section aria-busy="true">
-      <p role="status" className="mb-3 text-sm text-app-muted">Setting up your task board…</p>
-      <div className="team-board-columns" aria-hidden="true">
-        {[0, 1, 2, 3].map(column => (
-          <div key={column} className="team-board-skeleton">
-            <span className="block h-3 w-24 rounded bg-app-outline" />
-            <span className="block h-16 rounded-lg bg-surface" />
-            <span className="block h-16 rounded-lg bg-surface" />
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-export function TeamDetails({ accessToken, teamId, view, userId, openLink, onUpdate, onDelete }: {
+export function TeamDetails({ accessToken, teamId, view, user, onUpdate, onDelete }: {
   accessToken: string;
   teamId: string;
   view: TeamView;
-  userId: string;
-  openLink: OpenLink;
+  user: UserProfile;
   onUpdate: (team: TeamMembership, memberCount?: number) => void;
   onDelete: (teamId: string) => void;
 }) {
@@ -127,31 +100,6 @@ export function TeamDetails({ accessToken, teamId, view, userId, openLink, onUpd
     return () => controller.abort();
   }, [accessToken, onUpdate, revision, teamId]);
 
-  const provisioning = membership?.team.boardProvisioningStatus === 'PENDING';
-  useEffect(() => {
-    if (!provisioning || view !== 'board') return;
-    let active = true;
-    let timer: number;
-    async function poll() {
-      try {
-        const current = await getTeam(accessToken, teamId);
-        if (!active) return;
-        setMembership(current);
-        onUpdate(current);
-        if (current.team.boardProvisioningStatus === 'READY') return;
-      } catch (error) {
-        if (!active) return;
-        if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
-          setMembership(undefined);
-          setTeamError(error.message);
-          return;
-        }
-      }
-      timer = window.setTimeout(() => void poll(), 4000);
-    }
-    timer = window.setTimeout(() => void poll(), 4000);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [accessToken, onUpdate, provisioning, teamId, view]);
 
   useEffect(() => {
     setConfirmation(undefined);
@@ -160,7 +108,7 @@ export function TeamDetails({ accessToken, teamId, view, userId, openLink, onUpd
   }, [view]);
 
   const breadcrumb = (
-    <a className="team-breadcrumb" href={teamsPath} onClick={event => openLink(event, teamsPath)}>
+    <a className="team-breadcrumb" href={teamsPath}>
       <ChevronLeft size={15} aria-hidden="true" /> All teams
     </a>
   );
@@ -237,7 +185,13 @@ export function TeamDetails({ accessToken, teamId, view, userId, openLink, onUpd
       </header>
       {notice && <p role="status" className="team-toast">{notice}</p>}
       {actionError && <p role="alert" className="text-sm text-error">{actionError}</p>}
-      {view === 'board' && <TeamBoard provisioning={provisioning} />}
+      {view === 'board' && (
+        <TeamBoard teamId={teamId} accessToken={accessToken} currentUser={{
+          id: user.id,
+          name: user.displayName?.trim() || user.username,
+          avatar: Array.from(user.displayName?.trim() || user.username)[0]?.toLocaleUpperCase() ?? '',
+        }} />
+      )}
       {view === 'members' && (
         <section aria-label="Members" className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -273,7 +227,7 @@ export function TeamDetails({ accessToken, teamId, view, userId, openLink, onUpd
                       <Avatar name={name} person />
                       <div className="min-w-0">
                         <p className="break-words text-sm font-semibold">{name}
-                          {member.userId === userId && <span className="ml-1 font-normal text-app-muted">(you)</span>}
+                          {member.userId === user.id && <span className="ml-1 font-normal text-app-muted">(you)</span>}
                         </p>
                         <p className="text-xs text-app-muted">Active</p>
                       </div>

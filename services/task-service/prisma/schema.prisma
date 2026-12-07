@@ -39,6 +39,12 @@ model BoardStatus {
   @@index([teamId, deletedAt, position])
 }
 
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
 model Task {
   id          String   @id @default(uuid()) @db.Uuid
   teamId      String
@@ -46,6 +52,7 @@ model Task {
   creatorId   String
   assigneeId  String
   title       String   @db.VarChar(200)
+  priority    TaskPriority @default(MEDIUM)
   description String?  @db.Text
   dueDate     DateTime?
   completedAt DateTime?

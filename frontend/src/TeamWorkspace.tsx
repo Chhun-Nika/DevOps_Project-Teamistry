@@ -13,16 +13,7 @@ import { useActivityInbox } from './use-activity-inbox';
 import { collectTeamPages, createTeam, listTeams } from './user-team-api';
 import type { TeamMembership } from './user-team-api';
 import { WorkspaceRail } from './WorkspaceRail';
-import { Avatar, teamPath, teamsPath, WorkspaceDialog } from './workspace-ui';
-import type { OpenLink, TeamView } from './workspace-ui';
-
-function readRoute(): { teamId: string; view: TeamView } | undefined {
-  const path = window.location.pathname;
-  const team = path.match(/^\/teams\/([a-f0-9-]+)(?:\/(board|members|settings))?\/?$/i);
-  if (team) return { teamId: team[1], view: (team[2]?.toLowerCase() ?? 'board') as TeamView };
-  const legacy = path.match(/^\/w\/([a-f0-9-]+)\/board\/?$/i);
-  return legacy ? { teamId: legacy[1], view: 'board' } : undefined;
-}
+import { Avatar, readTeamRoute, teamPath, teamsPath, WorkspaceDialog } from './workspace-ui';
 
 function CreateTeamDialog({ accessToken, onCreated, onClose }: {
   accessToken: string;
@@ -68,12 +59,42 @@ function CreateTeamDialog({ accessToken, onCreated, onClose }: {
 }
 
 const themePreferenceKey = 'teamisty-theme';
+const navigationNoticeKey = 'teamisty-navigation-notice';
 const darkPreference = '(prefers-color-scheme: dark)';
 const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
 
 function readTheme(): Theme {
   const theme = window.localStorage.getItem(themePreferenceKey);
   return theme === 'dark' || theme === 'light' ? theme : 'system';
+}
+
+export function WorkspaceLoading() {
+  const route = readTeamRoute();
+  const theme = readTheme();
+  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia(darkPreference).matches);
+
+  return (
+    <div className={`team-app ${route ? 'team-shell' : 'team-directory-shell'}`} data-theme={dark ? 'dark' : 'light'}>
+      {route ? (
+        <div className="team-rail" aria-hidden="true">
+          <TeamistyMark compact />
+          <span className="team-rail-rule" />
+          <span className="size-9 rounded-lg bg-app-subtle" />
+        </div>
+      ) : (
+        <header className="team-directory-topbar">
+          <span className="team-directory-brand"><TeamistyMark /> Teamisty</span>
+        </header>
+      )}
+      <main className={route ? 'team-content' : 'team-directory-content'} aria-busy="true">
+        <p role="status" className="sr-only">Loading workspace…</p>
+        <div aria-hidden="true" className="grid gap-6">
+          <span className="h-8 w-32 rounded-md bg-app-subtle" />
+          <span className="h-32 w-full max-w-72 rounded-2xl border border-app-border bg-surface" />
+        </div>
+      </main>
+    </div>
+  );
 }
 
 export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: {
@@ -83,7 +104,7 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
   onSignOut: () => void;
 }) {
   const { accessToken, user } = session;
-  const [route, setRoute] = useState(readRoute);
+  const [route] = useState(() => readTeamRoute());
   const [teams, setTeams] = useState<TeamMembership[]>();
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [activeMenu, setActiveMenu] = useState<MenuName>();
@@ -101,19 +122,20 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
   });
 
   useEffect(() => {
-    function syncRoute() {
-      const current = readRoute();
-      const path = current ? teamPath(current.teamId, current.view) : teamsPath;
-      if (window.location.pathname !== path) window.history.replaceState(null, '', path);
-      setRoute(current);
-      setNotice('');
-      setDialog(undefined);
-      setActiveMenu(undefined);
+    const path = route ? teamPath(route.teamId, route.view) : teamsPath;
+    if (window.location.pathname !== path) window.history.replaceState(null, '', path);
+    const storedNotice = window.sessionStorage.getItem(navigationNoticeKey);
+    if (storedNotice) {
+      window.sessionStorage.removeItem(navigationNoticeKey);
+      setNotice(storedNotice);
     }
-    syncRoute();
-    window.addEventListener('popstate', syncRoute);
-    return () => window.removeEventListener('popstate', syncRoute);
-  }, []);
+
+    function reloadRestoredPage(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload();
+    }
+    window.addEventListener('pageshow', reloadRestoredPage);
+    return () => window.removeEventListener('pageshow', reloadRestoredPage);
+  }, [route]);
 
   useEffect(() => {
     const preference = window.matchMedia(darkPreference);
@@ -142,34 +164,14 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
     if (memberCount !== undefined) setCounts(current => ({ ...current, [id]: memberCount }));
   }, []);
 
-  function navigate(path: string) {
-    if (window.location.pathname === path) return;
-    window.history.pushState(null, '', path);
-    setRoute(readRoute());
-    setActiveMenu(undefined);
-    setNotice('');
-    setDialog(undefined);
-  }
-
-  const openLink: OpenLink = (event, path) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    navigate(path);
-  };
-
   function teamCreated(membership: TeamMembership) {
-    updateTeam(membership);
-    navigate(teamPath(membership.team.id));
-    setDialog(undefined);
-    setNotice('Team created.');
-    setRevision(count => count + 1);
+    window.sessionStorage.setItem(navigationNoticeKey, 'Team created.');
+    window.location.assign(teamPath(membership.team.id));
   }
 
-  function teamDeleted(id: string) {
-    setTeams(current => current?.filter(item => item.team.id !== id));
-    if (readRoute()?.teamId === id) navigate(teamsPath);
-    setNotice('Team deleted.');
-    setRevision(count => count + 1);
+  function teamDeleted() {
+    window.sessionStorage.setItem(navigationNoticeKey, 'Team deleted.');
+    window.location.assign(teamsPath);
   }
 
   function cycleTheme() {
@@ -196,12 +198,11 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
     <div className={`team-app ${route ? 'team-shell' : 'team-directory-shell'}`} data-theme={dark ? 'dark' : 'light'}>
       {route ? (
         <WorkspaceRail teams={teams ?? []} teamId={route.teamId} view={route.view} memberCount={memberCount}
-          menus={menus} openLink={openLink} onCreate={() => setDialog('create')} actions={actions} />
+          menus={menus} onCreate={() => setDialog('create')} actions={actions} />
       ) : (
         <header className="team-directory-topbar">
-          <a href={teamsPath} className="flex items-center gap-2.5 rounded-md text-base font-bold"
-            onClick={event => openLink(event, teamsPath)}>
-            <TeamistyMark compact />
+          <a href={teamsPath} className="team-directory-brand">
+            <TeamistyMark />
             Teamisty
           </a>
           <div className="flex items-center gap-2">{actions}</div>
@@ -212,10 +213,10 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
         {notice && <p role="status" className="team-toast">{notice}</p>}
         {route ? (
           <TeamDetails key={route.teamId} accessToken={accessToken} teamId={route.teamId}
-            view={route.view} userId={user.id} openLink={openLink} onUpdate={updateTeam} onDelete={teamDeleted} />
+            view={route.view} user={user} onUpdate={updateTeam} onDelete={teamDeleted} />
         ) : (
           <TeamDirectory teams={teams} error={loadError} onRetry={() => setRevision(count => count + 1)}
-            onCreate={() => setDialog('create')} openLink={openLink} />
+            onCreate={() => setDialog('create')} />
         )}
       </main>
       {dialog === 'create' && <CreateTeamDialog accessToken={accessToken} onCreated={teamCreated} onClose={() => setDialog(undefined)} />}

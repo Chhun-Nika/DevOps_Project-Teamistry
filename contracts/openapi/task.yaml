@@ -6,6 +6,8 @@ info:
 servers:
   - url: http://localhost:3002
     description: Direct local Task Service
+security:
+  - AccessToken: []
 tags:
   - name: Health
   - name: Tasks
@@ -24,10 +26,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+  /teams/{teamId}/board:
+    get:
+      tags: [Tasks]
+      operationId: getTeamBoard
+      summary: Get ordered board columns and tasks with assignee details
+      parameters:
+        - $ref: '#/components/parameters/TeamId'
+      responses:
+        '200':
+          description: Board data. Empty statuses mean the board is still being provisioned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: The membership service is unavailable. }
   /teams/{teamId}/tasks:
     parameters:
       - $ref: '#/components/parameters/TeamId'
-      - $ref: '#/components/parameters/UserId'
     post:
       tags: [Tasks]
       operationId: createTask
@@ -46,6 +65,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Task'
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
     get:
@@ -60,11 +80,11 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Task' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /tasks/{taskId}:
     parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/UserId'
     patch:
       tags: [Tasks]
       operationId: editTask
@@ -82,6 +102,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Task' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
@@ -90,12 +111,12 @@ paths:
       summary: Soft-delete a task
       responses:
         '204': { description: Task deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /tasks/{taskId}/assignee:
     parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/UserId'
     patch:
       tags: [Tasks]
       operationId: assignTask
@@ -116,12 +137,12 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Task' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /tasks/{taskId}/status:
     parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/UserId'
     patch:
       tags: [Tasks]
       operationId: moveTask
@@ -142,12 +163,12 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Task' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /tasks/{taskId}/comments:
     parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/UserId'
     get:
       tags: [Comments]
       operationId: listComments
@@ -160,6 +181,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Comment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
@@ -182,12 +204,12 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Comment' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /comments/{commentId}:
     parameters:
       - $ref: '#/components/parameters/CommentId'
-      - $ref: '#/components/parameters/UserId'
     patch:
       tags: [Comments]
       operationId: editComment
@@ -208,6 +230,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Comment' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
@@ -216,6 +239,7 @@ paths:
       summary: Soft-delete a comment as its author
       responses:
         '204': { description: Comment deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /internal/teams/{teamId}/members/{userId}/active-task-summary:
@@ -285,6 +309,7 @@ paths:
 
 components:
   securitySchemes:
+    AccessToken: { type: http, scheme: bearer, bearerFormat: JWT }
     ServiceToken:
       type: apiKey
       in: header
@@ -305,12 +330,6 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    UserId:
-      name: x-user-id
-      in: header
-      required: true
-      description: Temporary local identity header; production uses bearer authentication.
-      schema: { type: string }
   responses:
     BadRequest:
       description: Invalid request.
@@ -333,7 +352,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Unauthorized:
-      description: Invalid or missing internal service token.
+      description: Invalid or missing access token or service token.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -344,9 +363,44 @@ components:
       properties:
         status: { type: string, enum: [ok] }
         service: { type: string, enum: [task-service] }
+    TaskPriority:
+      type: string
+      enum: [LOW, MEDIUM, HIGH]
+      default: MEDIUM
+    Board:
+      type: object
+      required: [statuses, tasks]
+      properties:
+        statuses:
+          type: array
+          items:
+            type: object
+            required: [id, name, position, isDone]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              position: { type: integer }
+              isDone: { type: boolean }
+        tasks:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Task'
+              - type: object
+                required: [label, assignee]
+                properties:
+                  label: { type: string, enum: [Task] }
+                  assignee:
+                    type: object
+                    nullable: true
+                    required: [id, name, avatar]
+                    properties:
+                      id: { type: string, format: uuid }
+                      name: { type: string }
+                      avatar: { type: string, description: Avatar initial. }
     Task:
       type: object
-      required: [id, teamId, taskNumber, creatorId, assigneeId, title, statusId]
+      required: [id, teamId, taskNumber, creatorId, assigneeId, title, statusId, priority]
       properties:
         id: { type: string, format: uuid }
         teamId: { type: string }
@@ -354,6 +408,7 @@ components:
         creatorId: { type: string }
         assigneeId: { type: string }
         title: { type: string }
+        priority: { $ref: '#/components/schemas/TaskPriority' }
         description: { type: string, nullable: true }
         dueDate: { type: string, format: date-time, nullable: true }
         statusId: { type: string, format: uuid }
@@ -374,6 +429,8 @@ components:
       required: [title]
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
+        priority: { $ref: '#/components/schemas/TaskPriority' }
+        statusId: { type: string, format: uuid }
         description: { type: string, maxLength: 5000 }
         dueDate: { type: string, format: date-time }
         assigneeId: { type: string }
@@ -382,6 +439,8 @@ components:
       minProperties: 1
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
+        priority: { $ref: '#/components/schemas/TaskPriority' }
+        statusId: { type: string, format: uuid }
         description: { type: string, nullable: true, maxLength: 5000 }
         dueDate: { type: string, format: date-time, nullable: true }
     Error:

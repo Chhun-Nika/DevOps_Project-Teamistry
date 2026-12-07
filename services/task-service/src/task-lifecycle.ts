@@ -1,17 +1,22 @@
 import type { MembershipChecker, TeamRole } from './membership';
 
 export type Status = { id: string; teamId: string; isDone: boolean; deletedAt: Date | null; position: number };
-export type Task = { id: string; teamId: string; taskNumber: number; creatorId: string; assigneeId: string; title: string; description: string | null; dueDate: Date | null; statusId: string; completedAt: Date | null; deletedAt: Date | null };
+export const taskPriorities = ['LOW', 'MEDIUM', 'HIGH'] as const;
+export type TaskPriority = typeof taskPriorities[number];
+export type Task = { id: string; teamId: string; taskNumber: number; creatorId: string; assigneeId: string; title: string; priority: TaskPriority; description: string | null; dueDate: Date | null; statusId: string; completedAt: Date | null; deletedAt: Date | null };
 export type Comment = { id: string; taskId: string; authorId: string; content: string; deletedAt: Date | null; createdAt: Date };
 
+export type TaskEvent = { eventType: 'TASK_ASSIGNED' | 'TASK_REASSIGNED' | 'TASK_STATUS_UPDATED' | 'TASK_UPDATED' | 'TASK_DELETED'; teamId: string; taskId: string; recipientId: string; payload: Record<string, unknown> };
+
 export interface TaskStore {
+  listStatuses(teamId: string): Promise<Array<Pick<Status, 'id' | 'isDone' | 'position'> & { name: string }>>;
   firstStatus(teamId: string): Promise<Status | null>;
   getStatus(statusId: string): Promise<Status | null>;
   getTask(taskId: string): Promise<Task | null>;
   listTasks(teamId: string): Promise<Task[]>;
   createTask(data: Omit<Task, 'id' | 'deletedAt' | 'taskNumber'>): Promise<Task>;
-  updateTask(taskId: string, data: Partial<Omit<Task, 'id' | 'teamId' | 'creatorId'>>): Promise<Task>;
-  createOutbox(data: { eventType: 'TASK_ASSIGNED' | 'TASK_REASSIGNED' | 'TASK_STATUS_UPDATED' | 'TASK_UPDATED' | 'TASK_DELETED'; teamId: string; taskId: string; recipientId: string; payload: Record<string, unknown> }): Promise<void>;
+  updateTask(taskId: string, data: Partial<Omit<Task, 'id' | 'teamId' | 'creatorId'>>, events?: TaskEvent[]): Promise<Task>;
+  createOutbox(data: TaskEvent): Promise<void>;
   listComments(taskId: string): Promise<Comment[]>;
   createComment(data: Omit<Comment, 'id' | 'deletedAt' | 'createdAt'>): Promise<Comment>;
   getComment(commentId: string): Promise<Comment | null>;
@@ -21,6 +26,7 @@ export interface TaskStore {
 export class ForbiddenError extends Error {}
 export class NotFoundError extends Error {}
 export class ValidationError extends Error {}
+export class BoardNotReadyError extends Error {}
 
 export class TaskLifecycleService {
   constructor(private readonly store: TaskStore, private readonly memberships: MembershipChecker) {}
@@ -38,25 +44,55 @@ export class TaskLifecycleService {
     if (!membership?.active) throw new ValidationError('Assignee must be an active team member.');
   }
 
-  async create(actorId: string, teamId: string, input: { title: string; description?: string; dueDate?: Date; assigneeId?: string }, correlationId?: string): Promise<Task> {
+  async board(actorId: string, teamId: string, correlationId?: string) {
+    await this.member(teamId, actorId, correlationId);
+    const statuses = await this.store.listStatuses(teamId);
+    if (!statuses.length) return { statuses, tasks: [] };
+    const tasks = await this.store.listTasks(teamId);
+    const members = tasks.length ? await this.memberships.listBoardMembers(teamId, correlationId) : [];
+    const assignees = new Map(members.map(member => [member.id, member]));
+    return {
+      statuses,
+      tasks: tasks.map(task => ({ ...task, label: 'Task', assignee: assignees.get(task.assigneeId) ?? null }))
+    };
+  }
+
+  private async activeStatus(teamId: string, statusId: string): Promise<Status> {
+    const status = await this.store.getStatus(statusId);
+    if (!status || status.deletedAt || status.teamId !== teamId) {
+      throw new ValidationError('Status must be active and on the same team.');
+    }
+    return status;
+  }
+
+  async create(actorId: string, teamId: string, input: { title: string; description?: string; dueDate?: Date; assigneeId?: string; statusId?: string; priority?: TaskPriority }, correlationId?: string): Promise<Task> {
     const role = await this.member(teamId, actorId, correlationId);
-    const status = await this.store.firstStatus(teamId);
-    if (!status) throw new ValidationError('BOARD_NOT_READY');
+    const status = input.statusId ? await this.activeStatus(teamId, input.statusId) : await this.store.firstStatus(teamId);
+    if (!status) throw new BoardNotReadyError('Board is not ready.');
     const assigneeId = this.manager(role) ? input.assigneeId ?? actorId : actorId;
     await this.activeAssignee(teamId, assigneeId, correlationId);
-    const task = await this.store.createTask({ teamId, creatorId: actorId, assigneeId, title: input.title, description: input.description ?? null, dueDate: input.dueDate ?? null, statusId: status.id, completedAt: status.isDone ? new Date() : null });
+    const task = await this.store.createTask({ teamId, creatorId: actorId, assigneeId, title: input.title, priority: input.priority ?? 'MEDIUM', description: input.description ?? null, dueDate: input.dueDate ?? null, statusId: status.id, completedAt: status.isDone ? new Date() : null });
     if (assigneeId !== actorId) await this.store.createOutbox({ eventType: 'TASK_ASSIGNED', teamId, taskId: task.id, recipientId: assigneeId, payload: { taskId: task.id } });
     return task;
   }
 
   async list(actorId: string, teamId: string): Promise<Task[]> { await this.member(teamId, actorId); return this.store.listTasks(teamId); }
 
-  async edit(actorId: string, taskId: string, input: { title?: string; description?: string | null; dueDate?: Date | null }): Promise<Task> {
-    const task = await this.requiredTask(taskId); const role = await this.member(task.teamId, actorId);
-    if (!this.manager(role) && task.creatorId !== actorId) throw new ForbiddenError('Only the creator may edit this task.');
-    const updated = await this.store.updateTask(taskId, input);
-    if (updated.assigneeId !== actorId) await this.store.createOutbox({ eventType: 'TASK_UPDATED', teamId: updated.teamId, taskId, recipientId: updated.assigneeId, payload: { taskId } });
-    return updated;
+  async edit(actorId: string, taskId: string, input: { title?: string; description?: string | null; dueDate?: Date | null; priority?: TaskPriority; statusId?: string }): Promise<Task> {
+    const task = await this.requiredTask(taskId);
+    await this.member(task.teamId, actorId);
+    const { statusId, ...details } = input;
+    const status = statusId && statusId !== task.statusId
+      ? await this.activeStatus(task.teamId, statusId)
+      : undefined;
+    const events = status ? this.statusEvents(actorId, task, status.id) : [];
+    if (task.assigneeId !== actorId && Object.keys(details).length > 0) {
+      events.push({ eventType: 'TASK_UPDATED', teamId: task.teamId, taskId, recipientId: task.assigneeId, payload: { taskId } });
+    }
+    return this.store.updateTask(taskId, {
+      ...details,
+      ...(status && { statusId: status.id, completedAt: status.isDone ? new Date() : null })
+    }, events);
   }
 
   async assign(actorId: string, taskId: string, assigneeId: string): Promise<Task> {
@@ -73,19 +109,28 @@ export class TaskLifecycleService {
   }
 
   async move(actorId: string, taskId: string, statusId: string): Promise<Task> {
-    const task = await this.requiredTask(taskId); const role = await this.member(task.teamId, actorId);
-    if (!this.manager(role) && task.assigneeId !== actorId) throw new ForbiddenError('Only the assignee may move this task.');
-    const status = await this.store.getStatus(statusId); if (!status || status.deletedAt || status.teamId !== task.teamId) throw new ValidationError('Status must be active and on the same team.');
-    const updated = await this.store.updateTask(taskId, { statusId, completedAt: status.isDone ? new Date() : null });
-    if (task.creatorId !== actorId) await this.store.createOutbox({ eventType: 'TASK_STATUS_UPDATED', teamId: task.teamId, taskId, recipientId: task.creatorId, payload: { taskId, statusId } });
-    return updated;
+    const task = await this.requiredTask(taskId);
+    await this.member(task.teamId, actorId);
+    const status = await this.activeStatus(task.teamId, statusId);
+    if (task.statusId === statusId) return task;
+    return this.store.updateTask(taskId, { statusId, completedAt: status.isDone ? new Date() : null },
+      this.statusEvents(actorId, task, statusId));
+  }
+
+  private statusEvents(actorId: string, task: Task, statusId: string): TaskEvent[] {
+    if (task.creatorId === actorId) return [];
+    return [
+      { eventType: 'TASK_STATUS_UPDATED', teamId: task.teamId, taskId: task.id, recipientId: task.creatorId, payload: { taskId: task.id, statusId } }
+    ];
   }
 
   async softDelete(actorId: string, taskId: string): Promise<void> {
-    const task = await this.requiredTask(taskId); const role = await this.member(task.teamId, actorId);
-    if (!this.manager(role) && task.creatorId !== actorId) throw new ForbiddenError('Only the creator may delete this task.');
-    await this.store.updateTask(taskId, { deletedAt: new Date() });
-    if (task.assigneeId !== actorId) await this.store.createOutbox({ eventType: 'TASK_DELETED', teamId: task.teamId, taskId, recipientId: task.assigneeId, payload: { taskId } });
+    const task = await this.requiredTask(taskId);
+    await this.member(task.teamId, actorId);
+    const events: TaskEvent[] = task.assigneeId === actorId ? [] : [
+      { eventType: 'TASK_DELETED', teamId: task.teamId, taskId, recipientId: task.assigneeId, payload: { taskId } }
+    ];
+    await this.store.updateTask(taskId, { deletedAt: new Date() }, events);
   }
 
   async listComments(actorId: string, taskId: string): Promise<Array<Comment & { placeholder: boolean }>> { const task = await this.requiredTask(taskId); await this.member(task.teamId, actorId); return (await this.store.listComments(taskId)).map((comment) => comment.deletedAt ? { ...comment, content: 'Comment deleted', placeholder: true } : { ...comment, placeholder: false }); }

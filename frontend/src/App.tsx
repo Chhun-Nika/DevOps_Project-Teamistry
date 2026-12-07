@@ -9,9 +9,10 @@ import googleLogo from './assets/google-g.png';
 import { loadSession } from './auth-session';
 import { BoardPreview } from './BoardPreview';
 import { TeamistyBrand } from './TeamistyBrand';
-import { TeamWorkspace } from './TeamWorkspace';
+import { TeamWorkspace, WorkspaceLoading } from './TeamWorkspace';
 import { googleSignInUrl, signIn, signUp } from './user-team-api';
 import { useSession } from './use-session';
+import { isWorkspacePath } from './workspace-ui';
 
 type FieldName = 'username' | 'email' | 'password';
 type FieldErrors = Partial<Record<FieldName, string>>;
@@ -170,6 +171,10 @@ export function App() {
 
   if (session) {
     return <TeamWorkspace key={session.user.id} session={session} signingOut={signingOut} sessionError={sessionError} onSignOut={signOut} />;
+  }
+
+  if (checkingSession && isWorkspacePath(window.location.pathname)) {
+    return <WorkspaceLoading />;
   }
 
   return (
