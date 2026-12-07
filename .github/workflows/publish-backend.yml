@@ -17,7 +17,6 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/teamisty
 
 jobs:
   validate:
@@ -66,6 +65,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
+      - name: Derive lowercase GHCR image prefix
+        id: image
+        shell: bash
+        run: echo "prefix=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/teamisty" >> "$GITHUB_OUTPUT"
       - name: Build and publish commit-traceable image
         uses: docker/build-push-action@v6
         with:
@@ -73,8 +76,8 @@ jobs:
           file: ${{ matrix.dockerfile }}
           push: true
           tags: |
-            ${{ env.IMAGE_PREFIX }}-${{ matrix.service }}:sha-${{ github.sha }}
-            ${{ env.IMAGE_PREFIX }}-${{ matrix.service }}:latest
+            ${{ steps.image.outputs.prefix }}-${{ matrix.service }}:sha-${{ github.sha }}
+            ${{ steps.image.outputs.prefix }}-${{ matrix.service }}:latest
 
   verify-published-images:
     name: Verify GHCR images are pullable
@@ -86,10 +89,14 @@ jobs:
       matrix:
         service: [user-team-service, task-service, notification-service]
     steps:
+      - name: Derive lowercase GHCR image prefix
+        id: image
+        shell: bash
+        run: echo "prefix=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/teamisty" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Pull the published immutable image
-        run: docker pull "${IMAGE_PREFIX}-${{ matrix.service }}:sha-${GITHUB_SHA}"
+        run: docker pull "${{ steps.image.outputs.prefix }}-${{ matrix.service }}:sha-${GITHUB_SHA}"
