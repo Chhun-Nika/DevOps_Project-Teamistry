@@ -1,6 +1,33 @@
 name: teamisty-local
 
 services:
+  gateway:
+    image: caddy:2.10-alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - type: bind
+        source: ../gateway/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      user-team-service:
+        condition: service_healthy
+      task-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    networks:
+      - teamisty-network
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://localhost:8080/api/user-team/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
   swagger-ui:
     image: swaggerapi/swagger-ui:v5.34.1
     profiles: [docs]
@@ -37,7 +64,7 @@ services:
     image: teamisty/frontend:local
     environment:
       VITE_API_BASE_URL: ${VITE_API_BASE_URL}
-      VITE_NOTIFICATION_API_BASE_URL: ${VITE_NOTIFICATION_API_BASE_URL:-http://localhost:3003}
+      VITE_NOTIFICATION_API_BASE_URL: ${VITE_NOTIFICATION_API_BASE_URL:-${VITE_API_BASE_URL}}
     ports:
       - "5173:5173"
     networks:
@@ -127,7 +154,6 @@ services:
     image: teamisty/user-team-service:local
     environment:
       PORT: 3001
-      TASK_SERVICE_URL: http://task-service:3002
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@user-team-db:5432/user_team_db?schema=public
       RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672
       JWT_SECRET: ${JWT_SECRET}
@@ -139,6 +165,7 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3001/auth/google/callback}
       GOOGLE_SIGN_IN_SUCCESS_URL: ${GOOGLE_SIGN_IN_SUCCESS_URL:-http://localhost:5173/auth/google/callback}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      TASK_SERVICE_URL: http://task-service:3002
     ports:
       - "3001:3001"
     depends_on:

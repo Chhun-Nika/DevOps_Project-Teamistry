@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { createApp } from '../src/app';
-import { NotificationInboxService, type Notification, type NotificationEvent, type NotificationStore } from '../src/inbox';
+import { NotificationInboxService, taskNotificationTypes, type Notification, type NotificationEvent, type NotificationStore } from '../src/inbox';
 
 class MemoryNotificationStore implements NotificationStore {
   readonly records: Notification[] = [];
@@ -16,13 +16,16 @@ class MemoryNotificationStore implements NotificationStore {
     return record;
   }
 
-  async listForRecipient(recipientId: string) { return this.records.filter((record) => record.recipientId === recipientId); }
-  async countUnreadForRecipient(recipientId: string) {
-    return this.records.filter(record => record.recipientId === recipientId && !record.readAt).length;
+  async listForRecipient(recipientId: string, taskOnly?: boolean) {
+    return this.records.filter(record => record.recipientId === recipientId &&
+      (!taskOnly || taskNotificationTypes.some(type => type === record.eventType)));
   }
-  async markAllReadForRecipient(recipientId: string) {
-    for (const record of this.records) {
-      if (record.recipientId === recipientId && !record.readAt) record.readAt = new Date();
+  async countUnreadForRecipient(recipientId: string, taskOnly?: boolean) {
+    return (await this.listForRecipient(recipientId, taskOnly)).filter(record => !record.readAt).length;
+  }
+  async markAllReadForRecipient(recipientId: string, taskOnly?: boolean) {
+    for (const record of await this.listForRecipient(recipientId, taskOnly)) {
+      if (!record.readAt) record.readAt = new Date();
     }
   }
   async findForRecipient(id: string, recipientId: string) { return this.records.find((record) => record.id === id && record.recipientId === recipientId) ?? null; }
@@ -126,5 +129,18 @@ describe('Notification inbox API', () => {
     expect(retry.body.id).toBe(first.body.id);
     expect(store.records).toHaveLength(1);
     expect(store.records[0].linkedTaskId).toBe('task-1');
+  });
+
+  it('accepts invitation events and excludes them from task-only unread counts', async () => {
+    const app = createApp(new NotificationInboxService(new MemoryNotificationStore()));
+    const invitation = { ...event(alice), eventType: 'INVITATION_CREATED', linkedTaskId: null };
+    const created = await request(app).post('/internal/notifications/events')
+      .set('X-Service-Token', serviceToken).send(invitation);
+    expect(created.status).toBe(201);
+
+    const count = (suffix: string) => request(app).get(`/notifications/unread-count${suffix}`)
+      .set('Authorization', authorization(alice));
+    expect((await count('')).body).toEqual({ unreadCount: 1 });
+    expect((await count('?kind=task')).body).toEqual({ unreadCount: 0 });
   });
 });

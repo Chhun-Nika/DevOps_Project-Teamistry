@@ -2,7 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { z } from 'zod';
-import { NotificationInboxService, NotificationNotFoundError, taskNotificationTypes } from './inbox';
+import { NotificationInboxService, NotificationNotFoundError, notificationEventTypes } from './inbox';
 import { hasServiceToken, readAccessSubject } from './request-auth';
 
 export function createApp(inbox?: NotificationInboxService) {
@@ -27,7 +27,7 @@ if (inbox) {
   const event = z.object({
     sourceEventId: z.string().min(1),
     recipientId: z.string().min(1),
-    eventType: z.enum(taskNotificationTypes),
+    eventType: z.enum(notificationEventTypes),
     title: z.string().min(1).max(200),
     body: z.string().min(1).max(5000),
     payload: z.record(z.string(), z.unknown()).default({}),

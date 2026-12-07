@@ -158,7 +158,7 @@ components:
         recipientId: { type: string }
         eventType:
           type: string
-          enum: [TASK_ASSIGNED, TASK_REASSIGNED, TASK_STATUS_UPDATED, TASK_UPDATED, TASK_DELETED]
+          enum: [INVITATION_CREATED, TASK_ASSIGNED, TASK_REASSIGNED, TASK_STATUS_UPDATED, TASK_UPDATED, TASK_DELETED]
         title: { type: string }
         body: { type: string }
         payload: { type: object, additionalProperties: true }
@@ -174,7 +174,7 @@ components:
         recipientId: { type: string }
         eventType:
           type: string
-          enum: [TASK_ASSIGNED, TASK_REASSIGNED, TASK_STATUS_UPDATED, TASK_UPDATED, TASK_DELETED]
+          enum: [INVITATION_CREATED, TASK_ASSIGNED, TASK_REASSIGNED, TASK_STATUS_UPDATED, TASK_UPDATED, TASK_DELETED]
         title: { type: string }
         body: { type: string }
         payload: { type: object, additionalProperties: true, default: {} }

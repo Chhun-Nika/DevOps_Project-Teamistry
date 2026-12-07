@@ -1,5 +1,6 @@
 export const taskNotificationTypes = ['TASK_ASSIGNED', 'TASK_REASSIGNED', 'TASK_STATUS_UPDATED', 'TASK_UPDATED', 'TASK_DELETED'] as const;
-export type NotificationEventType = typeof taskNotificationTypes[number];
+export const notificationEventTypes = ['INVITATION_CREATED', ...taskNotificationTypes] as const;
+export type NotificationEventType = typeof notificationEventTypes[number];
 
 export type Notification = {
   id: string;
