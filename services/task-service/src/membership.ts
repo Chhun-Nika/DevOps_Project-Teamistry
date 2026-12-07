@@ -2,7 +2,8 @@ export type TeamRole = 'OWNER' | 'LEADER' | 'MEMBER';
 
 export type Membership = { active: boolean; role: TeamRole };
 
-/** Replaced by the User & Team Service HTTP client when that service is ready. */
+export type BoardMember = { id: string; name: string; avatar: string };
 export interface MembershipChecker {
+  listBoardMembers(teamId: string): Promise<BoardMember[]>;
   getMembership(teamId: string, userId: string): Promise<Membership | null>;
 }

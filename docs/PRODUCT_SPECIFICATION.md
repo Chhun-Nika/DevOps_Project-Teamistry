@@ -88,7 +88,7 @@ Rules:
 ### Task board and statuses
 
 - Each team has one board with ordered status columns.
-- A new team starts with `TODO`, `IN_PROGRESS`, and `DONE`.
+- A new team starts with `TODO`, `IN_PROGRESS`, `IN_REVIEW`, and `DONE`.
 - Leaders may add, rename, reorder, and remove statuses; Members may use but not configure them.
 - A status with tasks cannot be removed until its tasks are moved elsewhere.
 - A team must retain at least one status.
@@ -97,14 +97,15 @@ Rules:
 
 ### Tasks
 
-A task has a title, optional description, team, creator, assignee, board status, optional due date, timestamps, and soft-deletion fields.
+A task has a title, optional description, team, creator, assignee, board status, priority, the default label “Task”, optional due date, timestamps, and soft-deletion fields.
 
 - Every active task has exactly one assignee.
 - Leaders can create a task for any active team member.
 - Members can create tasks only for themselves; the assignee is set automatically.
 - All active team members can view non-deleted team tasks.
-- Leaders can edit, reassign, move, and soft-delete any team task.
-- Members can edit and soft-delete tasks they created, and can move tasks currently assigned to them.
+- All active team members can edit, move, and soft-delete any task on their team.
+- Only Owners and Leaders can reassign tasks.
+- Priority is Low, Medium, or High and defaults to Medium.
 - Moving into a completed status sets `completedAt`; moving out clears it.
 - A task is overdue when its due date has passed and its current status is not completed.
 
@@ -140,10 +141,10 @@ Notifications are persisted in-app records. A user can list their notifications 
 | View team board and tasks | Yes | Yes | Yes |
 | Configure board statuses | Yes | Yes | No |
 | Create task | Any active assignee | Any active assignee | Self only |
-| Edit task details | Any team task | Any team task | Tasks they created |
-| Move task status | Any team task | Any team task | Tasks assigned to them |
+| Edit task details | Any team task | Any team task | Any team task |
+| Move task status | Any team task | Any team task | Any team task |
 | Reassign task | Yes | Yes | No |
-| Soft-delete task | Any team task | Any team task | Tasks they created |
+| Soft-delete task | Any team task | Any team task | Any team task |
 | View and add task comments | Yes | Yes | Yes |
 | Edit/delete a task comment | Comments they created | Comments they created | Comments they created |
 | Invite members | Yes | Yes | No |

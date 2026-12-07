@@ -212,7 +212,7 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
         {notice && <p role="status" className="team-toast">{notice}</p>}
         {route ? (
           <TeamDetails key={route.teamId} accessToken={accessToken} teamId={route.teamId}
-            view={route.view} userId={user.id} openLink={openLink} onUpdate={updateTeam} onDelete={teamDeleted} />
+            view={route.view} user={user} openLink={openLink} onUpdate={updateTeam} onDelete={teamDeleted} />
         ) : (
           <TeamDirectory teams={teams} error={loadError} onRetry={() => setRevision(count => count + 1)}
             onCreate={() => setDialog('create')} openLink={openLink} />

@@ -127,7 +127,7 @@ The service rejects duplicate pending invitations and invitations for existing a
 | Task Service → User & Team Service | `GET /internal/teams/{teamId}/members/{userId}` | Return `userId`, `teamId`, `isActiveMember`, and role (`OWNER`, `LEADER`, or `MEMBER`) so Task Service can validate requester access and assignee eligibility. |
 | User & Team Service → Task Service | `GET /internal/teams/{teamId}/members/{userId}/active-task-summary` | Before member removal, obtain the number of active assigned tasks. If non-zero, reject removal. |
 | User & Team Service → Broker → Notification Service | `INVITATION_CREATED` event | Publish a durable event from the invitation-notification outbox. Notification Service consumes it idempotently for the invitee. |
-| User & Team Service → Broker → Task Service | `TEAM_CREATED` event | Publish a durable event from the board-initialisation outbox. Task Service consumes it idempotently and creates `TODO`, `IN_PROGRESS`, and `DONE`. |
+| User & Team Service → Broker → Task Service | `TEAM_CREATED` event | Publish a durable event from the board-initialisation outbox. Task Service consumes it idempotently and creates `TODO`, `IN_PROGRESS`, `IN_REVIEW`, and `DONE`. |
 | Task Service → Broker → User & Team Service | `TEAM_BOARD_READY` event | After successful board initialisation, publish a durable event so User & Team Service marks the team's board status `READY`. |
 
 For member removal, an active task is non-deleted and in a non-completed status. If the summary is greater than zero, return `409 Conflict`; if Task Service is unavailable, return `503 Service Unavailable` and do not modify the membership.
@@ -170,12 +170,12 @@ Task Service owns team board statuses, tasks, task comments, task lifecycle, and
 | Record | Required information and rules |
 | --- | --- |
 | Board status | Immutable ID; team ID; name; ordered position; `isDone` flag; audit timestamps. A team has one to five active statuses. |
-| Task | Immutable ID; team ID; creator ID; required assignee ID while active; title; optional description/due date; status ID; `completedAt`; soft-delete fields; audit timestamps. A task never changes team. |
+| Task | Immutable ID; team ID; creator ID; required assignee ID while active; title; optional description/due date; priority (Low, Medium, or High); status ID; `completedAt`; soft-delete fields; audit timestamps. A task never changes team. |
 | Comment | Immutable ID; task ID; author ID; text content; soft-delete fields; created/updated timestamps. A deleted comment hides its text and is displayed as a `Comment deleted` placeholder. |
 | Task-event outbox | Stable event ID; event type; task/team/recipient IDs; delivery payload; `PENDING`, `DELIVERED`, or `FAILED` state; attempt details and timestamps. |
 
-- A new team must receive exactly three initial statuses: `TODO`, `IN_PROGRESS`, and `DONE`; `DONE` has `isDone: true`.
-- Until default-status initialisation completes, task and status operations for that team return `409 Conflict` with a `BOARD_NOT_READY` error; the frontend uses the team's provisioning status to wait and retry.
+- A new team must receive exactly four initial statuses: `TODO`, `IN_PROGRESS`, `IN_REVIEW`, and `DONE`; `DONE` has `isDone: true`.
+- While default statuses are being provisioned, the board read returns empty columns and the frontend retries. Creating a task without a provisioned status returns `409 Conflict` with `BOARD_NOT_READY`.
 - A team may have no more than five active statuses and may never have zero.
 - A status containing active tasks cannot be removed until those tasks move to another status.
 - Every active task has one assignee who is an active member of its team.
@@ -186,24 +186,25 @@ Task Service owns team board statuses, tasks, task comments, task lifecycle, and
 ##### Authorisation rules
 
 - `OWNER` and `LEADER` have the same task and board permissions: create for any active member, edit/reassign/move/delete any team task, and configure board statuses.
-- `MEMBER` can create a task only for themselves, edit/delete tasks they created, and move only tasks currently assigned to them.
+- `MEMBER` can create a task for themselves and edit, move, or soft-delete any task on their team.
 - Every active team member can view team tasks and add/view comments.
 - Only a comment's author can edit or soft-delete that comment.
 - Task Service obtains current membership and role from User & Team Service; it never trusts a role or user ID supplied in the browser request body.
 
 ##### Public operations
 
-All public routes require a valid bearer JWT and current active membership in the relevant team.
+Task, board, and comment routes require a valid bearer JWT and current active membership in the relevant team.
 
 | Method and route | Functional requirement | Authorisation |
 | --- | --- | --- |
-| `POST /teams/{teamId}/tasks` | Create a task in the first ordered status. Owner/Leader may select any active assignee; a Member is automatically the assignee. | Active member; role rules apply |
+| `POST /teams/{teamId}/tasks` | Create a task in the selected active status or the first ordered status by default. Owner/Leader may select any active assignee; a Member is automatically the assignee. | Active member; role rules apply |
+| `GET /teams/{teamId}/board` | Return ordered statuses and non-deleted tasks with priority, the default label, and assignee display details in one response. | Active team member |
 | `GET /teams/{teamId}/tasks` | List non-deleted tasks for the team. | Active team member |
 | `GET /tasks/{taskId}` | Return one non-deleted task. | Active member of its team |
-| `PATCH /tasks/{taskId}` | Edit title, description, or due date. | Role rules apply |
+| `PATCH /tasks/{taskId}` | Edit title, description, due date, priority, or status. | Active team member |
 | `PATCH /tasks/{taskId}/assignee` | Reassign a task to an active team member. | Owner or Leader |
-| `PATCH /tasks/{taskId}/status` | Move a task to another active status in the same team. | Owner, Leader, or current assignee subject to role rules |
-| `DELETE /tasks/{taskId}` | Soft-delete a task. | Role rules apply |
+| `PATCH /tasks/{taskId}/status` | Move a task to another active status in the same team. | Active team member |
+| `DELETE /tasks/{taskId}` | Soft-delete a task. | Active team member |
 | `GET /teams/{teamId}/statuses` | List statuses in board order. | Active team member |
 | `POST /teams/{teamId}/statuses` | Add a status when fewer than five statuses exist. | Owner or Leader |
 | `PATCH /statuses/{statusId}` | Rename, reorder, or change completion meaning of a status. | Owner or Leader |
@@ -219,9 +220,10 @@ The frontend never supplies a trusted task creator or comment author; Task Servi
 
 | Direction | Contract | Requirement |
 | --- | --- | --- |
+| Task Service → User & Team Service | `GET /internal/teams/{teamId}/board-members` | Supply names and avatar initials for board task assignees. |
 | Task Service → User & Team Service | `GET /internal/teams/{teamId}/members/{userId}` | Validate requester access and role, as well as an assignee's active membership. Return `503` and make no mutation if unavailable. |
 | User & Team Service → Task Service | `GET /internal/teams/{teamId}/members/{userId}/active-task-summary` | Return the count of assigned tasks that are non-deleted and not in a completed status. |
-| User & Team Service → Broker → Task Service | `TEAM_CREATED` event | Idempotently create the initial `TODO`, `IN_PROGRESS`, and `DONE` statuses from the User & Team Service board-initialisation outbox, then publish `TEAM_BOARD_READY`. |
+| User & Team Service → Broker → Task Service | `TEAM_CREATED` event | Idempotently create the initial `TODO`, `IN_PROGRESS`, `IN_REVIEW`, and `DONE` statuses from the User & Team Service board-initialisation outbox, then publish `TEAM_BOARD_READY`. |
 | Task Service → Broker → Notification Service | Task-notification event | Publish an idempotent notification event from a stored task-event outbox record. |
 
 ##### Notifications and outbox

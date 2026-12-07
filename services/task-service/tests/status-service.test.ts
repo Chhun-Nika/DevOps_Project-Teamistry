@@ -35,7 +35,7 @@ function createStore(rows: Row[] = []): StatusStore {
 }
 
 describe('StatusService', () => {
-  it('initializes a new board with the three canonical statuses only once', async () => {
+  it('initializes a new board with the four canonical statuses only once', async () => {
     const service = new StatusService(createStore());
 
     await service.initializeDefaultBoard('team-1');

@@ -1,7 +1,8 @@
 export const DEFAULT_BOARD_STATUSES = [
   { name: 'TODO', position: 1, isDone: false },
   { name: 'IN_PROGRESS', position: 2, isDone: false },
-  { name: 'DONE', position: 3, isDone: true }
+  { name: 'IN_REVIEW', position: 3, isDone: false },
+  { name: 'DONE', position: 4, isDone: true }
 ] as const;
 
 export const MAX_ACTIVE_STATUSES = 5;

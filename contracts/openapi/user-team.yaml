@@ -782,6 +782,32 @@ paths:
           $ref: '#/components/responses/InvalidInput'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+  /internal/teams/{teamId}/board-members:
+    get:
+      tags: [Teams]
+      operationId: listBoardMembers
+      summary: Get names and avatar initials for task assignees
+      security:
+        - ServiceToken: []
+      parameters:
+        - $ref: '#/components/parameters/TeamId'
+      responses:
+        '200':
+          description: Current and former team members with task display details.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, avatar]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    avatar: { type: string, description: Avatar initial. }
+        '400': { description: Invalid team ID. }
+        '401': { description: Invalid or missing service token. }
+
 components:
   securitySchemes:
     ServiceToken:

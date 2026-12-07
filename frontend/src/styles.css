@@ -446,10 +446,65 @@
   .team-danger-zone { border: 1px solid var(--team-danger-border); @apply rounded-[10px] bg-surface; }
   .team-danger-button { @apply text-error; border-color: var(--team-danger-border); }
 
-  .team-board-empty { @apply grid justify-items-center gap-2 rounded-[10px] border border-app-border bg-surface px-4 py-12 text-center; }
-  .team-board-empty-icon { @apply mb-1 grid size-10 place-items-center rounded-lg bg-app-subtle text-app-muted; }
-  .team-board-columns { @apply grid grid-flow-col gap-3 overflow-x-auto pb-3; grid-auto-columns: minmax(260px, 1fr); }
-  .team-board-skeleton { @apply grid min-h-80 content-start gap-3 rounded-[10px] bg-app-subtle p-4 motion-safe:animate-pulse; }
+  .team-kanban { @apply min-w-0; }
+  .board-toolbar { @apply mb-4 flex items-center justify-between gap-3; }
+  .board-toolbar .team-search { @apply w-full max-w-[320px]; }
+  .board-toolbar .workspace-button { @apply shrink-0; }
+  .board-columns { @apply flex items-stretch gap-3 overflow-x-auto p-1 -mx-1 pb-3; }
+  .board-column {
+    @apply flex min-h-80 min-w-[260px] flex-col gap-2 rounded-lg border border-app-border bg-app-subtle/60 p-2.5;
+    flex: 1 1 260px;
+  }
+  .board-column[data-over="true"] {
+    outline: 2px dashed var(--color-app-accent);
+    outline-offset: -2px;
+    background: var(--team-accent-surface);
+  }
+  .board-column-header { @apply flex items-center justify-between gap-1; }
+  .board-column-header h2 { @apply flex items-center gap-2 text-sm font-bold; }
+  .board-count { @apply rounded-full bg-app-subtle px-1.5 py-0.5 text-xs font-medium text-app-muted; }
+  .board-add-icon, .board-add-task { @apply inline-flex items-center gap-1.5 rounded-md px-2 text-app-muted hover:bg-app-subtle hover:text-app-ink; }
+  .board-add-icon { @apply size-8 justify-center; }
+  .board-add-task { @apply mt-auto min-h-8 w-full text-sm; }
+  .board-cards { @apply grid gap-2; }
+  .board-card {
+    @apply grid w-full cursor-grab gap-2 rounded-lg border border-app-border bg-app-canvas px-3 py-2.5 text-left;
+    touch-action: none;
+  }
+  .board-card:hover { border-color: var(--color-app-accent); }
+  .board-card[data-dragging="true"] { opacity: .4; }
+  .board-card-overlay { @apply cursor-grabbing; box-shadow: var(--team-shadow); }
+  .board-card-title { @apply text-sm font-medium; overflow-wrap: anywhere; }
+  .board-card[data-done="true"] .board-card-title { @apply text-app-muted line-through; }
+  .board-card-meta { @apply flex min-w-0 items-center gap-2 text-xs text-app-muted; }
+  .board-card-label { @apply truncate rounded-full border border-app-border px-1.5 py-0.5; }
+  .board-priority { @apply inline-flex shrink-0 items-center gap-1; }
+  .board-priority span { @apply size-2 rounded-full; }
+  .board-priority[data-priority="HIGH"] span { background: #d24953; }
+  .board-priority[data-priority="MEDIUM"] span { background: #b68317; }
+  .board-priority[data-priority="LOW"] span { background: #2c985d; }
+  .board-assignee {
+    @apply ml-auto grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold;
+    background: var(--team-accent-surface);
+    color: var(--color-app-accent);
+  }
+  .board-skeleton span {
+    @apply h-16 rounded-lg bg-surface;
+    background-image: linear-gradient(100deg, transparent 30%, var(--color-app-subtle) 50%, transparent 70%);
+    background-size: 220% 100%;
+  }
+  .board-skeleton span:first-child { @apply my-2 h-3 w-24 rounded bg-app-outline; }
+  @media (prefers-reduced-motion: no-preference) {
+    .board-skeleton span { animation: board-shimmer 1.4s linear infinite; }
+  }
+  @keyframes board-shimmer { to { background-position: -180% 0; } }
+  .team-kanban .team-dialog { max-width: 440px; }
+  .board-field { @apply grid gap-1.5 text-sm font-semibold; }
+  .board-field .workspace-input { @apply font-normal; }
+  .board-dialog-actions { @apply flex flex-wrap items-center justify-end gap-2; }
+  .board-delete { @apply mr-auto min-h-9 rounded-md px-2 text-sm font-semibold text-error hover:bg-app-subtle; }
+  .team-kanban .team-toast { @apply right-auto left-1/2 -translate-x-1/2; }
+  .board-load-error { @apply flex flex-wrap items-center gap-3 rounded-lg border border-app-border bg-surface p-4 text-sm; }
 
   @media (width < 640px) {
     .team-shell { grid-template-columns: 60px minmax(0, 1fr); }

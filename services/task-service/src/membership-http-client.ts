@@ -1,22 +1,35 @@
-import type { Membership, MembershipChecker } from './membership';
+import type { BoardMember, Membership, MembershipChecker } from './membership';
 
 export class MembershipDependencyError extends Error {}
 
 export class MembershipHttpClient implements MembershipChecker {
   constructor(private readonly baseUrl: string, private readonly token: string) {}
 
-  async getMembership(teamId: string, userId: string): Promise<Membership | null> {
+  private async request(path: string) {
     try {
-      const response = await fetch(`${this.baseUrl}/internal/teams/${teamId}/members/${userId}`, {
-        headers: { 'X-Service-Token': this.token }
+      const response = await fetch(`${this.baseUrl.replace(/\/+$/, '')}${path}`, {
+        headers: { 'X-Service-Token': this.token },
+        signal: AbortSignal.timeout(5000)
       });
-      if (response.status === 404) return null;
-      if (!response.ok) throw new MembershipDependencyError(`Membership service returned ${response.status}.`);
-      const body = await response.json() as { isActiveMember?: boolean; role?: Membership['role'] };
-      return body.isActiveMember && body.role ? { active: true, role: body.role } : { active: false, role: 'MEMBER' };
+      if (!response.ok && response.status !== 404) {
+        throw new MembershipDependencyError(`Membership service returned ${response.status}.`);
+      }
+      return response;
     } catch (error) {
       if (error instanceof MembershipDependencyError) throw error;
       throw new MembershipDependencyError('Membership service is unavailable.');
     }
+  }
+
+  async getMembership(teamId: string, userId: string): Promise<Membership | null> {
+    const response = await this.request(`/internal/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`);
+    if (response.status === 404) return null;
+    const body = await response.json() as { isActiveMember?: boolean; role?: Membership['role'] };
+    return body.isActiveMember && body.role ? { active: true, role: body.role } : { active: false, role: 'MEMBER' };
+  }
+
+  async listBoardMembers(teamId: string): Promise<BoardMember[]> {
+    const response = await this.request(`/internal/teams/${encodeURIComponent(teamId)}/board-members`);
+    return response.status === 404 ? [] : response.json() as Promise<BoardMember[]>;
   }
 }

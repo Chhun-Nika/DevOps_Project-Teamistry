@@ -64,6 +64,7 @@ services:
     image: teamisty/frontend:local
     environment:
       VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+      VITE_TASK_API_BASE_URL: ${VITE_TASK_API_BASE_URL:-http://localhost:3002}
       VITE_NOTIFICATION_API_BASE_URL: ${VITE_NOTIFICATION_API_BASE_URL:-${VITE_API_BASE_URL}}
     ports:
       - "5173:5173"
@@ -189,6 +190,7 @@ services:
     image: teamisty/task-service:local
     environment:
       PORT: 3002
+      JWT_SECRET: ${JWT_SECRET}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@task-db:5432/task_db?schema=public
       RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672
       USER_TEAM_SERVICE_URL: http://user-team-service:3001
