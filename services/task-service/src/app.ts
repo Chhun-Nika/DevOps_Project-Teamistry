@@ -6,11 +6,13 @@ import { ForbiddenError, NotFoundError, TaskLifecycleService, ValidationError } 
 import { internalRoutes } from './internal-routes';
 import type { PrismaClient } from './generated/prisma/client';
 import { MembershipDependencyError } from './membership-http-client';
+import { correlationId, requestLogging } from './observability';
 
 export function createApp(lifecycle?: TaskLifecycleService, db?: PrismaClient) {
 const app = express();
 
 app.use(helmet());
+app.use(requestLogging('task-service'));
 app.use(cors());
 app.use(express.json());
 
@@ -28,7 +30,7 @@ if (lifecycle) {
   const safe = (handler: (request: express.Request, response: express.Response) => Promise<void>) => async (request: express.Request, response: express.Response) => { try { await handler(request, response); } catch (error) { if (error instanceof MembershipDependencyError) response.status(503).json({ error: error.message }); else if (error instanceof ForbiddenError) response.status(403).json({ error: error.message }); else if (error instanceof NotFoundError) response.status(404).json({ error: error.message }); else if (error instanceof ValidationError || error instanceof z.ZodError) response.status(400).json({ error: error.message }); else throw error; } };
 
   const parameter = (req: express.Request, name: string) => String(req.params[name]);
-  app.post('/teams/:teamId/tasks', safe(async (req, res) => { const value = createTask.parse(req.body); res.status(201).json(await lifecycle.create(actor(req), parameter(req, 'teamId'), value)); }));
+  app.post('/teams/:teamId/tasks', safe(async (req, res) => { const value = createTask.parse(req.body); const incomingCorrelationId = req.get('X-Correlation-ID') ?? req.get('X-Request-ID'); const result = incomingCorrelationId ? await lifecycle.create(actor(req), parameter(req, 'teamId'), value, incomingCorrelationId) : await lifecycle.create(actor(req), parameter(req, 'teamId'), value); res.status(201).json(result); }));
   app.get('/teams/:teamId/tasks', safe(async (req, res) => { res.json(await lifecycle.list(actor(req), parameter(req, 'teamId'))); }));
   app.patch('/tasks/:taskId', safe(async (req, res) => { res.json(await lifecycle.edit(actor(req), parameter(req, 'taskId'), editTask.parse(req.body))); }));
   app.patch('/tasks/:taskId/assignee', safe(async (req, res) => { const value = z.object({ assigneeId: z.string().min(1) }).parse(req.body); res.json(await lifecycle.assign(actor(req), parameter(req, 'taskId'), value.assigneeId)); }));
