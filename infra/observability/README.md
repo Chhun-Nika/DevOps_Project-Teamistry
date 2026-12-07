@@ -1,6 +1,6 @@
 # Observability
 
-Compose provides Loki, Grafana, and Promtail under the `observability` profile. Start them with `docker compose --file infra/compose/compose.local.yaml --env-file infra/compose/.env --profile observability up -d`. The three services and Caddy emit JSON logs to stdout; Promtail reads Docker logs and sends them to Loki. Open Grafana at `http://localhost:3004` and query `{service=~"task-service|user-team-service|notification-service"}`.
+Compose provides Loki, Grafana, and Promtail under the `observability` profile. Start them with `docker compose --file infra/compose/compose.local.yaml --env-file infra/compose/.env --profile observability up -d`. The three services and Caddy emit JSON logs to stdout; Promtail reads Docker logs and sends them to Loki. Grafana automatically provisions the **Teamistry Services** dashboard with request rate, average latency, 5xx errors, and availability panels. Open `http://localhost:3004/d/teamistry-services/teamistry-services`.
 
 Every HTTP request gets an `X-Correlation-ID` response header. Send one from the client to trace a request across services:
 
