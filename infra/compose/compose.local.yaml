@@ -44,6 +44,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
+
       - type: bind
         source: ../../contracts/openapi/task.yaml
         target: /usr/share/nginx/html/specs/task.yaml
@@ -56,6 +57,63 @@ services:
         read_only: true
         bind:
           create_host_path: false
+
+  loki:
+    image: grafana/loki:3.5.0
+    profiles: [observability]
+    command: -config.file=/etc/loki/loki-config.yaml
+    volumes:
+      - type: bind
+        source: ../observability/loki-config.yaml
+        target: /etc/loki/loki-config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - loki-data:/loki
+    networks:
+      - teamisty-network
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:3004:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - type: bind
+        source: ../observability/grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      - loki
+    networks:
+      - teamisty-network
+
+  promtail:
+    image: grafana/promtail:3.5.0
+    profiles: [observability]
+    command: -config.file=/etc/promtail/config.yaml
+    volumes:
+      - type: bind
+        source: ../observability/promtail-config.yaml
+        target: /etc/promtail/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+    depends_on:
+      - loki
+    networks:
+      - teamisty-network
 
   frontend:
     build:
@@ -249,3 +307,5 @@ volumes:
   task-db-data:
   notification-db-data:
   rabbitmq-data:
+  loki-data:
+  grafana-data:

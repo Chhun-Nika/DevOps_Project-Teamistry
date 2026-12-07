@@ -7,6 +7,7 @@ import { BoardNotReadyError, ForbiddenError, NotFoundError, TaskLifecycleService
 import { internalRoutes } from './internal-routes';
 import type { PrismaClient } from './generated/prisma/client';
 import { MembershipDependencyError } from './membership-http-client';
+import { requestLogging } from './observability';
 
 function readAccessSubject(authorization: string | undefined) {
   const token = authorization?.match(/^Bearer (\S+)$/i)?.[1];
@@ -28,6 +29,7 @@ export function createApp(lifecycle?: TaskLifecycleService, db?: PrismaClient) {
   const app = express();
 
   app.use(helmet());
+  app.use(requestLogging('task-service'));
   app.use(cors());
   app.use(express.json());
 
@@ -84,10 +86,14 @@ export function createApp(lifecycle?: TaskLifecycleService, db?: PrismaClient) {
 
     const parameter = (req: express.Request, name: string) => String(req.params[name]);
     app.get('/teams/:teamId/board', authenticate(async (req, res, actorId) => {
-      const board = await lifecycle.board(actorId, z.uuid().parse(parameter(req, 'teamId')));
+      const board = await lifecycle.board(actorId, z.uuid().parse(parameter(req, 'teamId')), res.get('X-Correlation-ID'));
       res.set('Cache-Control', 'no-store').json(board);
     }));
-    app.post('/teams/:teamId/tasks', authenticate(async (req, res, actorId) => { const value = createTask.parse(req.body); res.status(201).json(await lifecycle.create(actorId, parameter(req, 'teamId'), value)); }));
+    app.post('/teams/:teamId/tasks', authenticate(async (req, res, actorId) => {
+      const input = createTask.parse(req.body);
+      const task = await lifecycle.create(actorId, parameter(req, 'teamId'), input, res.get('X-Correlation-ID'));
+      res.status(201).json(task);
+    }));
     app.get('/teams/:teamId/tasks', authenticate(async (req, res, actorId) => { res.json(await lifecycle.list(actorId, parameter(req, 'teamId'))); }));
     app.patch('/tasks/:taskId', authenticate(async (req, res, actorId) => { res.json(await lifecycle.edit(actorId, parameter(req, 'taskId'), editTask.parse(req.body))); }));
     app.patch('/tasks/:taskId/assignee', authenticate(async (req, res, actorId) => { const value = z.object({ assigneeId: z.string().min(1) }).parse(req.body); res.json(await lifecycle.assign(actorId, parameter(req, 'taskId'), value.assigneeId)); }));

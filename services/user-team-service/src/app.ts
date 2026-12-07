@@ -9,11 +9,13 @@ import { createTeamDeletionRoutes } from './team-deletion-routes';
 import type { ActiveTaskCheck } from './team-deletion-routes';
 import { teamRoutes } from './team-routes';
 import { internalRoutes } from './internal-routes';
+import { requestLogging } from './observability';
 
 export function createApp(checkActiveTasks?: ActiveTaskCheck) {
   const app = express();
 
   app.use(helmet());
+  app.use(requestLogging('user-team-service'));
   app.use(cors({
     origin: (origin, callback) => callback(null, isTrustedAuthOrigin(origin)),
     credentials: true,

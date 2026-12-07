@@ -1,4 +1,8 @@
 :8080 {
+  log {
+    output stdout
+    format json
+  }
   # Public health routes are explicitly mapped to each backend.
   handle /api/user-team/health {
     rewrite * /health

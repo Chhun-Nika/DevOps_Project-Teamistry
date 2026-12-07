@@ -7,7 +7,7 @@ import type { Prisma } from './generated/prisma/client';
 import { sendError } from './http-error';
 import { activeMembership, authenticatedSubject, lockActiveTeam, readTeamId } from './team-access';
 
-export type ActiveTaskCheck = (teamId: string, userId: string) => Promise<number>;
+export type ActiveTaskCheck = (teamId: string, userId: string, correlationId?: string) => Promise<number>;
 
 const deletionErrors = {
   'team-not-found': [404, 'TEAM_NOT_FOUND', 'Team was not found.'],
@@ -35,9 +35,9 @@ async function assessRemoval(tx: Prisma.TransactionClient, teamId: string, actor
   return { status: 'eligible', membershipId: target.id } as const;
 }
 
-async function taskRemovalStatus(check: ActiveTaskCheck | undefined, teamId: string, userId: string) {
+async function taskRemovalStatus(check: ActiveTaskCheck | undefined, teamId: string, userId: string, correlationId?: string) {
   try {
-    const count = await check?.(teamId, userId);
+    const count = correlationId ? await check?.(teamId, userId, correlationId) : await check?.(teamId, userId);
     if (count === undefined || !Number.isSafeInteger(count) || count < 0) return 'check-unavailable';
     return count === 0 ? 'clear' : 'active-tasks';
   } catch {
@@ -92,7 +92,10 @@ export function createTeamDeletionRoutes(checkActiveTasks?: ActiveTaskCheck): Ro
     }
 
     // The Task Service call runs outside any database transaction.
-    const taskStatus = await taskRemovalStatus(checkActiveTasks, teamId, userId);
+    const incomingCorrelationId = request.get('X-Correlation-ID') ?? request.get('X-Request-ID');
+    const taskStatus = incomingCorrelationId
+      ? await taskRemovalStatus(checkActiveTasks, teamId, userId, incomingCorrelationId)
+      : await taskRemovalStatus(checkActiveTasks, teamId, userId);
     if (taskStatus !== 'clear') {
       sendDeletionError(response, taskStatus);
       return;

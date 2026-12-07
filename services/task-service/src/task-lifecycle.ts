@@ -31,25 +31,25 @@ export class BoardNotReadyError extends Error {}
 export class TaskLifecycleService {
   constructor(private readonly store: TaskStore, private readonly memberships: MembershipChecker) {}
 
-  private async member(teamId: string, userId: string): Promise<TeamRole> {
-    const membership = await this.memberships.getMembership(teamId, userId);
+  private async member(teamId: string, userId: string, correlationId?: string): Promise<TeamRole> {
+    const membership = await this.memberships.getMembership(teamId, userId, correlationId);
     if (!membership?.active) throw new ForbiddenError('Active team membership is required.');
     return membership.role;
   }
 
   private manager(role: TeamRole): boolean { return role === 'OWNER' || role === 'LEADER'; }
 
-  private async activeAssignee(teamId: string, userId: string): Promise<void> {
-    const membership = await this.memberships.getMembership(teamId, userId);
+  private async activeAssignee(teamId: string, userId: string, correlationId?: string): Promise<void> {
+    const membership = await this.memberships.getMembership(teamId, userId, correlationId);
     if (!membership?.active) throw new ValidationError('Assignee must be an active team member.');
   }
 
-  async board(actorId: string, teamId: string) {
-    await this.member(teamId, actorId);
+  async board(actorId: string, teamId: string, correlationId?: string) {
+    await this.member(teamId, actorId, correlationId);
     const statuses = await this.store.listStatuses(teamId);
     if (!statuses.length) return { statuses, tasks: [] };
     const tasks = await this.store.listTasks(teamId);
-    const members = tasks.length ? await this.memberships.listBoardMembers(teamId) : [];
+    const members = tasks.length ? await this.memberships.listBoardMembers(teamId, correlationId) : [];
     const assignees = new Map(members.map(member => [member.id, member]));
     return {
       statuses,
@@ -65,12 +65,12 @@ export class TaskLifecycleService {
     return status;
   }
 
-  async create(actorId: string, teamId: string, input: { title: string; description?: string; dueDate?: Date; assigneeId?: string; statusId?: string; priority?: TaskPriority }): Promise<Task> {
-    const role = await this.member(teamId, actorId);
+  async create(actorId: string, teamId: string, input: { title: string; description?: string; dueDate?: Date; assigneeId?: string; statusId?: string; priority?: TaskPriority }, correlationId?: string): Promise<Task> {
+    const role = await this.member(teamId, actorId, correlationId);
     const status = input.statusId ? await this.activeStatus(teamId, input.statusId) : await this.store.firstStatus(teamId);
     if (!status) throw new BoardNotReadyError('Board is not ready.');
     const assigneeId = this.manager(role) ? input.assigneeId ?? actorId : actorId;
-    await this.activeAssignee(teamId, assigneeId);
+    await this.activeAssignee(teamId, assigneeId, correlationId);
     const task = await this.store.createTask({ teamId, creatorId: actorId, assigneeId, title: input.title, priority: input.priority ?? 'MEDIUM', description: input.description ?? null, dueDate: input.dueDate ?? null, statusId: status.id, completedAt: status.isDone ? new Date() : null });
     if (assigneeId !== actorId) await this.store.createOutbox({ eventType: 'TASK_ASSIGNED', teamId, taskId: task.id, recipientId: assigneeId, payload: { taskId: task.id } });
     return task;

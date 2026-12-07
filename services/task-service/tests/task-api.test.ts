@@ -22,11 +22,13 @@ describe('Task API boundary', () => {
     const path = `/teams/${teamId}/board`;
 
     expect((await request(app).get(path).set('x-user-id', userId)).status).toBe(401);
-    const response = await request(app).get(path).set('Authorization', authorization());
+    const response = await request(app).get(path).set('Authorization', authorization())
+      .set('X-Correlation-ID', 'board-request-id');
     expect(response.status).toBe(200);
     expect(response.body).toEqual(board);
     expect(lifecycle.board).toHaveBeenCalledTimes(1);
-    expect(lifecycle.board).toHaveBeenCalledWith(userId, teamId);
+    expect(response.headers['x-correlation-id']).toBe('board-request-id');
+    expect(lifecycle.board).toHaveBeenCalledWith(userId, teamId, 'board-request-id');
   });
 
   it('passes the authenticated actor to the lifecycle service when creating a task', async () => {
@@ -42,7 +44,8 @@ describe('Task API boundary', () => {
     expect(response.status).toBe(201);
     expect(lifecycle.create).toHaveBeenCalledWith(userId, 'team-1', {
       title: 'Review'
-    });
+    }, response.headers['x-correlation-id']);
+    expect(response.headers['x-correlation-id']).toBeTruthy();
   });
 
   it('rejects invalid task input before calling the lifecycle service', async () => {
