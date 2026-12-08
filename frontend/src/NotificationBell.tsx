@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { relativeTime } from './relative-time';
 import type { useActivityInbox } from './use-activity-inbox';
+import { notificationsPath, readTeamRoute, teamPath } from './workspace-ui';
 import { ApiError, collectTeamPages, listMyInvitations, respondToInvitation } from './user-team-api';
 import type { InvitationResponse, ReceivedInvitation } from './user-team-api';
 import { WorkspacePopover } from './WorkspacePopover';
 import type { PopoverPlacement, WorkspaceMenus } from './WorkspacePopover';
 
-const pollingInterval = 15_000;
+const pollingInterval = 60_000;
 
 function readSeen(key: string) {
   try {
@@ -116,6 +117,8 @@ export function NotificationBell({ inbox, activity, menus, placement }: {
   menus: WorkspaceMenus;
   placement: PopoverPlacement;
 }) {
+  const route = readTeamRoute();
+  const allNotificationsPath = route ? teamPath(route.teamId, 'notifications') : notificationsPath;
   const invitations = (inbox.items ?? []).map(invitation => {
     const pending = invitation.status === 'PENDING';
     const actor = invitation.inviter.displayName || invitation.inviter.username;
@@ -205,6 +208,9 @@ export function NotificationBell({ inbox, activity, menus, placement }: {
               })}
             </ul>
           )}
+          <a className="block border-t border-app-border px-3 py-2 text-center text-sm font-semibold text-app-ink hover:bg-app-subtle" href={allNotificationsPath}>
+            View all notifications
+          </a>
         </section>
       )}
     </WorkspacePopover>

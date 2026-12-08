@@ -6,6 +6,8 @@ export interface ActivityNotification {
   body: string;
   createdAt: string;
   readAt: string | null;
+  linkedTeamId: string | null;
+  linkedTaskId: string | null;
 }
 
 const baseUrl = (import.meta.env.VITE_NOTIFICATION_API_BASE_URL || 'http://localhost:3003').replace(/\/+$/, '');
@@ -52,7 +54,7 @@ export function useActivityInbox(accessToken: string, expanded: boolean) {
     let timer: number;
     async function poll() {
       if (!document.hidden) await refresh();
-      if (active) timer = window.setTimeout(() => void poll(), 15_000);
+      if (active) timer = window.setTimeout(() => void poll(), 60_000);
     }
     function onVisible() {
       if (!document.hidden) void refresh();
