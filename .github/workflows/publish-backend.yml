@@ -40,21 +40,21 @@ jobs:
       - name: Build workspaces
         run: npm run build
 
-  publish:
-    name: Publish ${{ matrix.service }}
+  build-platform-image:
+    name: Build ${{ matrix.service }} (${{ matrix.architecture }})
     needs: validate
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        service: [user-team-service, task-service, notification-service]
+        architecture: [amd64, arm64]
         include:
-          - service: user-team-service
-            dockerfile: services/user-team-service/Dockerfile
-          - service: task-service
-            dockerfile: services/task-service/Dockerfile
-          - service: notification-service
-            dockerfile: services/notification-service/Dockerfile
+          - architecture: amd64
+            runner: ubuntu-latest
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v6
         with:
@@ -64,24 +64,67 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
       - uses: docker/setup-buildx-action@v3
-      - name: Derive lowercase GHCR image prefix
+      - name: Derive lowercase GHCR image name
         id: image
         shell: bash
-        run: echo "prefix=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/teamisty" >> "$GITHUB_OUTPUT"
-      - name: Build and publish commit-traceable image
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/teamisty-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+      - name: Build and push platform image by digest
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ${{ steps.image.outputs.prefix }}-${{ matrix.service }}:sha-${{ github.sha }}
-            ${{ steps.image.outputs.prefix }}-${{ matrix.service }}:latest
+          file: services/${{ matrix.service }}/Dockerfile
+          platforms: linux/${{ matrix.architecture }}
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+      - name: Record the platform image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          mkdir -p "$RUNNER_TEMP/teamisty-image-digests"
+          printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/teamisty-image-digests/$ARCHITECTURE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.service }}-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/teamisty-image-digests/${{ matrix.architecture }}
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish ${{ matrix.service }} index
+    needs: build-platform-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [user-team-service, task-service, notification-service]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digests-${{ matrix.service }}-*
+          path: ${{ runner.temp }}/teamisty-image-digests
+          merge-multiple: true
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Publish both platforms under the release tags
+        env:
+          SERVICE: ${{ matrix.service }}
+        shell: bash
+        run: |
+          image="${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/teamisty-${SERVICE}"
+          amd64_digest=$(cat "$RUNNER_TEMP/teamisty-image-digests/amd64")
+          arm64_digest=$(cat "$RUNNER_TEMP/teamisty-image-digests/arm64")
+          docker buildx imagetools create \
+            --tag "$image:sha-$GITHUB_SHA" \
+            --tag "$image:latest" \
+            "$image@$amd64_digest" "$image@$arm64_digest"
 
   verify-published-images:
     name: Verify GHCR image (${{ matrix.service }}, ${{ matrix.platform }})
