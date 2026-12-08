@@ -1,4 +1,4 @@
-:8080 {
+{$TEAMISTY_SITE_ADDRESS::8080} {
   log {
     output stdout
     format json
@@ -26,7 +26,8 @@
     uri strip_prefix /api
     reverse_proxy user-team-service:3001
   }
-  route /api/teams/* {
+  @teams path /api/teams /api/teams/*
+  route @teams {
     @taskTeam path_regexp taskTeam ^/api/teams/[^/]+/(board|tasks)$
     handle @taskTeam {
       uri strip_prefix /api

@@ -61,3 +61,30 @@ To remove local database and RabbitMQ data as well:
 ```bash
 docker compose --file infra/compose/compose.local.yaml down -v
 ```
+
+## Deploy the backend with published images
+
+`compose.prod.yaml` pulls the three backend images from GHCR using a shared `sha-<commit>` tag. It starts one PostgreSQL database per service, RabbitMQ, and Caddy. Compose runs each service's Prisma migrations before starting that service. Caddy is the only service with published ports and keeps its certificates on a named volume.
+
+Use a commit tag from a successful backend publishing run that verified both AMD64 and ARM64. Make the API hostname's DNS record point to the VM and allow incoming TCP on ports 80 and 443 so Caddy can obtain its certificate.
+
+From the repository root, create the runtime environment file and fill in the required values.
+
+```bash
+umask 077
+cp infra/compose/.env.prod.example infra/compose/.env.prod
+```
+
+- Set `TEAMISTY_IMAGE_TAG` to the verified `sha-<commit>` tag.
+- Set `API_DOMAIN` to the API hostname and `AUTH_TRUSTED_ORIGINS` to the exact frontend origin. Use URL-safe values for the PostgreSQL and RabbitMQ usernames and passwords because they are interpolated into connection URLs.
+- If using Google sign-in, register `https://<API_DOMAIN>/api/auth/google/callback` in Google and set `GOOGLE_SIGN_IN_SUCCESS_URL` to the frontend callback URL.
+- Set the hosted frontend's `VITE_API_BASE_URL`, `VITE_TASK_API_BASE_URL`, and `VITE_NOTIFICATION_API_BASE_URL` to `https://<API_DOMAIN>/api`.
+
+Pull and start the stack on the deployment host. Authenticate Docker to GHCR with package read access if the images are private.
+
+```bash
+docker compose -f infra/compose/compose.prod.yaml --env-file infra/compose/.env.prod pull
+docker compose -f infra/compose/compose.prod.yaml --env-file infra/compose/.env.prod up -d --wait
+```
+
+Check `/api/user-team/health`, `/api/task/health`, and `/api/notification/health` over HTTPS. If startup fails, use `docker compose logs` with the same Compose file and environment file. Check the migration job for the affected service first. Use `down` without `-v` to stop the stack and preserve the database, broker, and certificate volumes.

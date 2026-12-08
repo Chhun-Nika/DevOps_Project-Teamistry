@@ -4,6 +4,7 @@ services/*/src/generated/
 coverage/
 .env
 .env.local
+infra/compose/.env.prod
 !.env.example
 *.log
 .DS_Store
