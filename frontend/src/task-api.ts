@@ -1,6 +1,6 @@
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
 export type BoardStatus = { id: string; name: string; position: number; isDone: boolean };
-export type TaskFields = { title: string; priority: TaskPriority; statusId: string };
+export type TaskFields = { title: string; description: string | null; priority: TaskPriority; statusId: string };
 export type TaskRecord = TaskFields & { id: string; assigneeId: string };
 export type BoardAssignee = { id: string; name: string; avatar: string };
 export type BoardTask = TaskRecord & { label: string; assignee: BoardAssignee | null };
@@ -23,7 +23,7 @@ async function request<T>(token: string, path: string, options: RequestInit = {}
 export const loadBoard = (token: string, teamId: string, signal: AbortSignal) =>
   request<Board>(token, `/teams/${encodeURIComponent(teamId)}/board`, { signal });
 
-export const createTask = (token: string, teamId: string, task: TaskFields) =>
+export const createTask = (token: string, teamId: string, task: Omit<TaskFields, 'description'> & { description?: string; assigneeId?: string }) =>
   request<TaskRecord>(token, `/teams/${encodeURIComponent(teamId)}/tasks`, {
     method: 'POST', body: JSON.stringify(task),
   });
@@ -31,6 +31,11 @@ export const createTask = (token: string, teamId: string, task: TaskFields) =>
 export const editTask = (token: string, id: string, task: TaskFields) =>
   request<TaskRecord>(token, `/tasks/${encodeURIComponent(id)}`, {
     method: 'PATCH', body: JSON.stringify(task),
+  });
+
+export const assignTask = (token: string, id: string, assigneeId: string) =>
+  request<TaskRecord>(token, `/tasks/${encodeURIComponent(id)}/assignee`, {
+    method: 'PATCH', body: JSON.stringify({ assigneeId }),
   });
 
 export const moveTask = (token: string, id: string, statusId: string) =>

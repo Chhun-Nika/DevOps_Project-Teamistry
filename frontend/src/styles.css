@@ -521,6 +521,14 @@
     box-shadow: var(--team-shadow);
   }
   .team-dialog::backdrop { background: #0007; }
+  .team-dialog-side {
+    @apply fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-none rounded-none border-y-0 border-r-0;
+  }
+  @media (width >= 1024px) {
+    .team-dialog-side { width: 75vw; border-radius: var(--radius-surface) 0 0 var(--radius-surface); }
+  }
+  .team-dialog-side-content { @apply grid min-h-full grid-rows-[auto_1fr] gap-5 p-5 sm:p-6; }
+  .team-panel-close { @apply size-control shrink-0 px-0; }
   .team-toast {
     @apply fixed right-4 bottom-4 z-30 max-w-[calc(100vw_-_88px)] break-words rounded-surface border border-app-border bg-surface px-4 py-3 text-sm;
     box-shadow: var(--team-shadow);
@@ -595,10 +603,108 @@
     .board-skeleton span { animation: board-shimmer 1.4s linear infinite; }
   }
   @keyframes board-shimmer { to { background-position: -180% 0; } }
-  .team-kanban .team-dialog { max-width: 440px; }
+  .board-panel-form { @apply flex min-w-0 flex-col justify-between gap-5; }
+  .board-panel-fields { @apply grid min-w-0 items-start gap-5; }
+  .board-panel-details { @apply grid min-w-0 gap-4; }
+  .board-panel-settings { @apply grid min-w-0 gap-4 rounded-surface border border-app-border bg-app-subtle/40 p-4; }
+  @media (width >= 1024px) {
+    .board-panel-fields { grid-template-columns: minmax(0, 1fr) minmax(140px, 30%); }
+  }
   .board-field { @apply grid gap-1.5 text-sm font-semibold; }
   .board-field .workspace-input { @apply font-normal; }
-  .board-dialog-actions { @apply flex flex-wrap items-center justify-end gap-2; }
+  .task-description-field { @apply w-full min-w-0 max-w-[720px]; }
+  .task-description { @apply min-w-0 overflow-hidden rounded-control border border-app-outline bg-surface; }
+  .task-description:focus-within { @apply border-app-accent; }
+  .task-description-toolbar {
+    @apply flex flex-wrap items-center justify-between gap-1 border-b border-app-border bg-app-subtle/60 p-1.5;
+  }
+  .task-description-modes, .task-description-tools { @apply flex flex-wrap items-center gap-0.5; }
+  .task-description-toolbar button {
+    @apply inline-flex min-h-8 items-center justify-center rounded-control px-2 text-xs text-app-muted hover:bg-app-subtle hover:text-app-ink;
+  }
+  .task-description-toolbar button[aria-pressed="true"] { @apply bg-surface font-semibold text-app-ink; }
+  .task-description-input, .task-description-preview {
+    @apply block h-80 w-full min-w-0 overflow-y-auto overscroll-y-contain bg-surface px-3 py-2.5 text-sm leading-relaxed font-normal text-app-ink;
+  }
+  .task-description-input { @apply resize-none placeholder:text-app-muted; }
+  .team-app :is(.task-description-input, .task-description-preview):focus-visible { outline-offset: -2px; }
+  .task-description-preview { overflow-wrap: anywhere; }
+  .task-description-preview > * + * { @apply mt-2.5; }
+  .task-description-preview :is(h1, h2, h3, h4, h5, h6) { @apply text-base font-bold; }
+  .task-description-preview ul { @apply list-disc pl-5; }
+  .task-description-preview ol { @apply list-decimal pl-5; }
+  .task-description-preview a { @apply text-app-accent underline; }
+  .board-dialog-actions { @apply flex flex-wrap items-center justify-end gap-2 border-t border-app-border pt-4; }
+  .team-dialog-task-create {
+    --task-create-padding: clamp(16px, 3vw, 28px);
+    --color-surface: #fff;
+    --color-app-ink: #171717;
+    --color-app-muted: #737373;
+    --color-app-subtle: #fafafa;
+    --color-app-border: #e8e8e8;
+    --color-app-outline: #e8e8e8;
+    --color-app-accent: #171717;
+    --color-action: #171717;
+    --team-primary-border: #171717;
+    @apply max-h-[90dvh] max-w-[1000px] overflow-hidden;
+    font-family: "Plus Jakarta Sans Variable", var(--font-sans);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 6%), 0 18px 54px rgb(0 0 0 / 9%);
+  }
+  .team-app[data-theme="dark"] .team-dialog-task-create {
+    --color-surface: #171717;
+    --color-app-ink: #f5f5f5;
+    --color-app-muted: #a3a3a3;
+    --color-app-subtle: #202020;
+    --color-app-border: #343434;
+    --color-app-outline: #404040;
+    --color-app-accent: #dedede;
+    --team-primary-border: #646464;
+    box-shadow: 0 12px 36px rgb(0 0 0 / 30%);
+  }
+  .team-dialog-task-create::backdrop { background: rgb(0 0 0 / 28%); }
+  .task-create-dialog-content { @apply flex max-h-[90dvh] min-w-0 flex-col; }
+  .task-create-header {
+    @apply shrink-0 border-b border-app-border py-4;
+    padding-inline: var(--task-create-padding);
+  }
+  .task-create-header h2 { @apply text-xl font-bold tracking-tight; }
+  .task-create-header .team-panel-close {
+    @apply size-9 min-h-9 border-transparent bg-transparent text-app-muted hover:bg-app-subtle hover:text-app-ink;
+  }
+  .task-create-form { @apply flex min-h-0 min-w-0 flex-col; }
+  .task-create-body {
+    @apply min-h-0 overflow-y-auto overscroll-y-contain py-5;
+    padding-inline: var(--task-create-padding);
+  }
+  .task-create-body .board-panel-fields { @apply gap-5; }
+  .task-create-body .board-panel-settings { @apply bg-app-subtle; }
+  .task-create-body .task-description-toolbar { @apply bg-app-subtle; }
+  .task-create-body :is(.task-description-input, .task-description-preview) { @apply h-64; }
+  .task-create-body .workspace-input:hover:not(:disabled) { @apply border-app-muted/60; }
+  .task-create-body .workspace-input[aria-invalid="true"] { @apply border-error; }
+  .task-create-footer {
+    @apply shrink-0 py-3;
+    padding-inline: var(--task-create-padding);
+  }
+  .task-create-discard { @apply grid gap-1.5 py-2; }
+
+  @media (width >= 640px) {
+    .task-create-body .board-panel-fields { grid-template-columns: minmax(0, 1fr) minmax(175px, 34%); }
+  }
+  @media (width >= 900px) {
+    .task-create-header, .task-create-body { @apply py-6; }
+    .task-create-body .board-panel-fields {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+      gap: 24px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .team-dialog-task-create[open] { animation: task-create-enter 170ms ease-out; }
+    @keyframes task-create-enter {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  }
   .board-delete { @apply mr-auto min-h-9 rounded-control px-2 text-sm font-semibold text-error hover:bg-app-subtle; }
   .team-kanban .team-toast { @apply right-auto left-1/2 -translate-x-1/2; }
   .board-load-error { @apply flex flex-wrap items-center gap-3 rounded-surface border border-app-border bg-surface p-4 text-sm; }

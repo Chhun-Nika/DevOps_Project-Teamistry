@@ -1,5 +1,6 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import type { TeamRole } from './user-team-api';
 
@@ -34,30 +35,54 @@ export function RoleBadge({ role }: { role: TeamRole }) {
   return <span className={`team-role${role === 'OWNER' ? ' team-role-owner' : ''}`}>{roleLabel[role]}</span>;
 }
 
-export function WorkspaceDialog({ title, onClose, children }: {
+export function WorkspaceDialog({ title, description, onClose, children, variant = 'default', initialFocus, closeDisabled = false }: {
   title: string;
+  description?: string;
   onClose: () => void;
   children: ReactNode;
+  variant?: 'default' | 'side' | 'task-create';
+  initialFocus?: RefObject<HTMLElement | null>;
+  closeDisabled?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
     const trigger = document.activeElement;
     dialog?.showModal();
+    initialFocus?.current?.focus();
     return () => {
       dialog?.close();
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
-  }, []);
+  }, [initialFocus]);
 
+  const contentClass = {
+    default: 'grid gap-4 p-5 sm:p-6',
+    side: 'team-dialog-side-content',
+    'task-create': 'task-create-dialog-content',
+  }[variant];
   return (
     <dialog
-      ref={ref} className="team-dialog" aria-labelledby="workspace-dialog-title"
+      ref={ref} className={variant === 'default' ? 'team-dialog' : `team-dialog team-dialog-${variant}`}
+      aria-labelledby="workspace-dialog-title"
+      aria-describedby={description ? 'workspace-dialog-description' : undefined}
       onCancel={event => { event.preventDefault(); onClose(); }}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className="grid gap-4 p-5 sm:p-6">
-        <h2 id="workspace-dialog-title" className="text-lg font-bold">{title}</h2>
+      <div className={contentClass}>
+        <div className={`flex justify-between gap-3 ${variant === 'task-create' ? 'task-create-header' : 'items-center'}`}>
+          <div>
+            <h2 id="workspace-dialog-title" className="text-lg font-bold">{title}</h2>
+            {description && <p id="workspace-dialog-description" className="mt-1 text-sm text-app-muted">{description}</p>}
+          </div>
+          {variant !== 'default' && (
+            <button type="button" className="workspace-button team-panel-close"
+              aria-label={variant === 'side' ? 'Close task panel' : 'Close create task dialog'}
+              disabled={closeDisabled} onClick={onClose}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         {children}
       </div>
     </dialog>
