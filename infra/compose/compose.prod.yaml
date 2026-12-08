@@ -1,0 +1,200 @@
+name: teamisty-prod
+
+x-restart: &restart
+  restart: unless-stopped
+  logging: &logging
+    driver: local
+
+x-postgres: &postgres
+  <<: *restart
+  image: postgres:17-alpine
+  networks: [data]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+
+x-postgres-environment: &postgres-environment
+  POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+x-backend: &backend
+  <<: *restart
+  networks: [api, data]
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+
+x-backend-environment: &backend-environment
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?Set INTERNAL_SERVICE_TOKEN}
+  RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS}@rabbitmq:5672
+
+x-migration: &migration
+  command: ["npm", "run", "prisma:migrate:deploy"]
+  networks: [data]
+  logging: *logging
+
+services:
+  gateway:
+    <<: *restart
+    image: caddy:2.10-alpine
+    environment:
+      TEAMISTY_SITE_ADDRESS: ${API_DOMAIN:?Set API_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ../gateway/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [api]
+    depends_on:
+      user-team-service:
+        condition: service_healthy
+      task-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--output-document=/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  user-team-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-environment
+      POSTGRES_DB: user_team_db
+    volumes:
+      - user-team-db-data:/var/lib/postgresql/data
+
+  task-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-environment
+      POSTGRES_DB: task_db
+    volumes:
+      - task-db-data:/var/lib/postgresql/data
+
+  notification-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-environment
+      POSTGRES_DB: notification_db
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+
+  rabbitmq:
+    <<: *restart
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  user-team-migrate:
+    <<: *migration
+    image: &user-team-image ghcr.io/chhun-nika/teamisty-user-team-service:${TEAMISTY_IMAGE_TAG:?Set TEAMISTY_IMAGE_TAG}
+    environment:
+      DATABASE_URL: &user-team-url postgresql://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@user-team-db:5432/user_team_db?schema=public
+    depends_on:
+      user-team-db:
+        condition: service_healthy
+
+  task-migrate:
+    <<: *migration
+    image: &task-image ghcr.io/chhun-nika/teamisty-task-service:${TEAMISTY_IMAGE_TAG:?Set TEAMISTY_IMAGE_TAG}
+    environment:
+      DATABASE_URL: &task-url postgresql://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@task-db:5432/task_db?schema=public
+    depends_on:
+      task-db:
+        condition: service_healthy
+
+  notification-migrate:
+    <<: *migration
+    image: &notification-image ghcr.io/chhun-nika/teamisty-notification-service:${TEAMISTY_IMAGE_TAG:?Set TEAMISTY_IMAGE_TAG}
+    environment:
+      DATABASE_URL: &notification-url postgresql://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@notification-db:5432/notification_db?schema=public
+    depends_on:
+      notification-db:
+        condition: service_healthy
+
+  user-team-service:
+    <<: *backend
+    image: *user-team-image
+    environment:
+      <<: *backend-environment
+      PORT: 3001
+      DATABASE_URL: *user-team-url
+      TASK_SERVICE_URL: http://task-service:3002
+      AUTH_TRUSTED_ORIGINS: ${AUTH_TRUSTED_ORIGINS:?Set AUTH_TRUSTED_ORIGINS}
+      AUTH_REFRESH_COOKIE_PATH: /api/auth
+      AUTH_REFRESH_COOKIE_SAME_SITE: ${AUTH_REFRESH_COOKIE_SAME_SITE:-none}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: https://${API_DOMAIN:?Set API_DOMAIN}/api/auth/google/callback
+      GOOGLE_SIGN_IN_SUCCESS_URL: ${GOOGLE_SIGN_IN_SUCCESS_URL:-}
+    depends_on:
+      user-team-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  task-service:
+    <<: *backend
+    image: *task-image
+    environment:
+      <<: *backend-environment
+      PORT: 3002
+      DATABASE_URL: *task-url
+      USER_TEAM_SERVICE_URL: http://user-team-service:3001
+    depends_on:
+      task-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      user-team-service:
+        condition: service_healthy
+
+  notification-service:
+    <<: *backend
+    image: *notification-image
+    environment:
+      <<: *backend-environment
+      PORT: 3003
+      DATABASE_URL: *notification-url
+    depends_on:
+      notification-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+networks:
+  api:
+  data:
+    internal: true
+
+volumes:
+  user-team-db-data:
+  task-db-data:
+  notification-db-data:
+  rabbitmq-data:
+  caddy-data:
+  caddy-config:
