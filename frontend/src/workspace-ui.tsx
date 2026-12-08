@@ -3,18 +3,19 @@ import type { ReactNode } from 'react';
 
 import type { TeamRole } from './user-team-api';
 
-export type TeamView = 'board' | 'members' | 'settings';
+export type TeamView = 'board' | 'members' | 'settings' | 'notifications';
 export const teamsPath = '/teams';
+export const notificationsPath = '/notifications';
 
 export function readTeamRoute(path = window.location.pathname): { teamId: string; view: TeamView } | undefined {
-  const team = path.match(/^\/teams\/([a-f0-9-]+)(?:\/(board|members|settings))?\/?$/i);
+  const team = path.match(/^\/teams\/([a-f0-9-]+)(?:\/(board|members|settings|notifications))?\/?$/i);
   if (team) return { teamId: team[1], view: (team[2]?.toLowerCase() ?? 'board') as TeamView };
   const legacy = path.match(/^\/w\/([a-f0-9-]+)\/board\/?$/i);
   return legacy ? { teamId: legacy[1], view: 'board' } : undefined;
 }
 
 export function isWorkspacePath(path: string) {
-  return path === teamsPath || path === teamsPath + '/' || Boolean(readTeamRoute(path));
+  return path === teamsPath || path === teamsPath + '/' || path === notificationsPath || Boolean(readTeamRoute(path));
 }
 
 export function teamPath(id: string, view: TeamView = 'board') {

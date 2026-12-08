@@ -10,10 +10,11 @@ import type { Theme } from './WorkspaceAccount';
 import type { MenuName, PopoverPlacement } from './WorkspacePopover';
 import { TeamDetails } from './TeamDetails';
 import { useActivityInbox } from './use-activity-inbox';
+import { NotificationsPage } from './NotificationsPage';
 import { collectTeamPages, createTeam, listTeams } from './user-team-api';
 import type { TeamMembership } from './user-team-api';
 import { WorkspaceRail } from './WorkspaceRail';
-import { Avatar, readTeamRoute, teamPath, teamsPath, WorkspaceDialog } from './workspace-ui';
+import { Avatar, notificationsPath, readTeamRoute, teamPath, teamsPath, WorkspaceDialog } from './workspace-ui';
 
 function CreateTeamDialog({ accessToken, onCreated, onClose }: {
   accessToken: string;
@@ -105,6 +106,8 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
 }) {
   const { accessToken, user } = session;
   const [route] = useState(() => readTeamRoute());
+  const notificationRoute = window.location.pathname === notificationsPath;
+  const teamNotificationRoute = route?.view === 'notifications';
   const [teams, setTeams] = useState<TeamMembership[]>();
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [activeMenu, setActiveMenu] = useState<MenuName>();
@@ -115,14 +118,14 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
   const [theme, setTheme] = useState(readTheme);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia(darkPreference).matches);
   const teamId = route?.teamId;
-  const activity = useActivityInbox(accessToken, activeMenu === 'notifications');
+  const activity = useActivityInbox(accessToken, activeMenu === 'notifications' || notificationRoute || teamNotificationRoute);
   const inbox = useInvitationInbox(accessToken, user.id, name => {
     setNotice(`Joined ${name}`);
     setRevision(count => count + 1);
   });
 
   useEffect(() => {
-    const path = route ? teamPath(route.teamId, route.view) : teamsPath;
+    const path = notificationRoute ? notificationsPath : route ? teamPath(route.teamId, route.view) : teamsPath;
     if (window.location.pathname !== path) window.history.replaceState(null, '', path);
     const storedNotice = window.sessionStorage.getItem(navigationNoticeKey);
     if (storedNotice) {
@@ -195,10 +198,15 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
   const memberCount = teamId ? counts[teamId] ?? teams?.find(item => item.team.id === teamId)?.summary?.memberCount : undefined;
 
   return (
-    <div className={`team-app ${route ? 'team-shell' : 'team-directory-shell'}`} data-theme={dark ? 'dark' : 'light'}>
+    <div className={`team-app ${route ? `team-shell${teamNotificationRoute ? ' notification-team-shell' : ''}` : notificationRoute ? 'notifications-shell' : 'team-directory-shell'}`} data-theme={dark ? 'dark' : 'light'}>
       {route ? (
         <WorkspaceRail teams={teams ?? []} teamId={route.teamId} view={route.view} memberCount={memberCount}
           menus={menus} onCreate={() => setDialog('create')} actions={actions} />
+      ) : notificationRoute ? (
+        <header className="notifications-topbar">
+          <a href={teamsPath} className="team-directory-brand"><TeamistyMark /> Teamisty</a>
+          <div className="flex items-center gap-2">{actions}</div>
+        </header>
       ) : (
         <header className="team-directory-topbar">
           <a href={teamsPath} className="team-directory-brand">
@@ -208,10 +216,10 @@ export function TeamWorkspace({ session, signingOut, sessionError, onSignOut }: 
           <div className="flex items-center gap-2">{actions}</div>
         </header>
       )}
-      <main className={route ? 'team-content' : 'team-directory-content'}>
+      <main className={route ? teamNotificationRoute ? 'notifications-main' : 'team-content' : notificationRoute ? 'notifications-main' : 'team-directory-content'}>
         {sessionError && <p role="alert" className="mb-4 text-sm text-error">{sessionError}</p>}
         {notice && <p role="status" className="team-toast">{notice}</p>}
-        {route ? (
+        {notificationRoute || teamNotificationRoute ? <NotificationsPage inbox={activity} invitations={inbox} /> : route ? (
           <TeamDetails key={route.teamId} accessToken={accessToken} teamId={route.teamId}
             view={route.view} user={user} onUpdate={updateTeam} onDelete={teamDeleted} />
         ) : (
