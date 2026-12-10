@@ -8,3 +8,13 @@ infra/compose/.env.prod
 !.env.example
 *.log
 .DS_Store
+
+# Terraform local state, credentials, downloaded providers, and saved plans.
+infra/terraform/**/.terraform/
+infra/terraform/**/*.tfstate
+infra/terraform/**/*.tfstate.*
+infra/terraform/**/*.tfvars
+infra/terraform/tfplan
+infra/terraform/**/*.tfplan
+infra/terraform/**/*.plan
+infra/terraform/**/crash.log

@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars and fill in real values locally. Never commit terraform.tfvars.
+tenancy_ocid        = "ocid1.tenancy.oc1..example"
+ssh_public_key_path = "~/.ssh/teamistry_backend.pub"
+admin_cidr          = "203.0.113.10/32"
+# Optional until a DNS hostname is ready:
+# api_domain = "api.example.com"
