@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { AnimatedSelect } from './AnimatedSelect';
 import { inviteTeammate } from './user-team-api';
 import { WorkspaceDialog } from './workspace-ui';
 
@@ -38,17 +39,16 @@ export function InviteTeammateForm({ accessToken, teamId, onClose, onSent }: {
   return (
     <WorkspaceDialog title="Invite member" onClose={() => { if (!sending) onClose(); }}>
       <form className="grid gap-3" onSubmit={submit} aria-busy={sending}>
-        <label className="grid gap-2 text-sm font-semibold">
-          Find by
-          <select className="workspace-input font-normal" value={lookup} disabled={sending} onChange={event => {
-            setLookup(event.target.value === 'email' ? 'email' : 'username');
+        <AnimatedSelect label="Find by" value={lookup} disabled={sending}
+          options={[
+            { value: 'email', label: 'Email' },
+            { value: 'username', label: 'Username' },
+          ]}
+          onChange={next => {
+            setLookup(next === 'email' ? 'email' : 'username');
             setValue('');
             setError('');
-          }}>
-            <option value="email">Email</option>
-            <option value="username">Username</option>
-          </select>
-        </label>
+          }} />
         <label className="grid gap-2 text-sm font-semibold">
           {lookup === 'email' ? 'Email address' : 'Username'}
           <input

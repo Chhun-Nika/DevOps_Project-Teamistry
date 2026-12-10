@@ -516,6 +516,33 @@
     box-shadow: inset 0 0 0 1px var(--color-app-accent);
   }
   .workspace-input:disabled { @apply bg-app-subtle text-app-muted; }
+  .animated-select-trigger { @apply flex items-center justify-between gap-2 text-left; }
+  .animated-select-value {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .animated-select-positioner { z-index: 60; }
+  .animated-select-popup {
+    width: var(--anchor-width);
+    max-width: calc(100vw - 2rem);
+    max-height: min(18rem, var(--available-height, 18rem));
+    @apply overflow-hidden rounded-control border border-app-border bg-surface p-1 text-app-ink;
+    box-shadow: var(--team-shadow);
+  }
+  .animated-select-list {
+    max-height: min(18rem, var(--available-height, 18rem));
+    overflow-x: hidden;
+    @apply overflow-y-auto;
+  }
+  .animated-select-option { @apply flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-control px-3 py-2 text-sm outline-none; white-space: nowrap; }
+  .animated-select-option-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .animated-select-option[data-highlighted] { @apply bg-app-subtle; }
+  .animated-select-option[data-selected] { @apply font-semibold; }
+  .animated-select-option[data-disabled] { @apply cursor-not-allowed opacity-50; }
+  .animated-select-indicator { @apply flex size-4 items-center justify-center text-app-accent; }
   .team-dialog {
     @apply m-auto max-h-[calc(100dvh_-_32px)] w-[calc(100%_-_32px)] max-w-md rounded-surface border border-app-border bg-surface p-0 text-app-ink;
     box-shadow: var(--team-shadow);
@@ -545,6 +572,7 @@
     @apply grid items-center gap-4 p-4 sm:p-5;
     grid-template-columns: minmax(0, 1fr);
   }
+  .team-name-input { width: auto; max-width: 100%; justify-self: end; }
   @media (width >= 780px) {
     .team-settings-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
@@ -614,7 +642,10 @@
   .board-field .workspace-input { @apply font-normal; }
   .task-description-field { @apply w-full min-w-0 max-w-[720px]; }
   .task-description { @apply min-w-0 overflow-hidden rounded-control border border-app-outline bg-surface; }
-  .task-description:focus-within { @apply border-app-accent; }
+  .task-description:focus-within {
+    border-color: var(--color-app-accent);
+    box-shadow: 0 0 0 1px var(--color-app-accent);
+  }
   .task-description-toolbar {
     @apply flex flex-wrap items-center justify-between gap-1 border-b border-app-border bg-app-subtle/60 p-1.5;
   }
@@ -627,7 +658,7 @@
     @apply block h-80 w-full min-w-0 overflow-y-auto overscroll-y-contain bg-surface px-3 py-2.5 text-sm leading-relaxed font-normal text-app-ink;
   }
   .task-description-input { @apply resize-none placeholder:text-app-muted; }
-  .team-app :is(.task-description-input, .task-description-preview):focus-visible { outline-offset: -2px; }
+  .team-app :is(.task-description-input, .task-description-preview):focus-visible { outline: none; }
   .task-description-preview { overflow-wrap: anywhere; }
   .task-description-preview > * + * { @apply mt-2.5; }
   .task-description-preview :is(h1, h2, h3, h4, h5, h6) { @apply text-base font-bold; }

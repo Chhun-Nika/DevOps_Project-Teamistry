@@ -258,7 +258,7 @@ export function TeamDetails({ accessToken, teamId, view, user, onUpdate, onDelet
         </section>
       )}
       {view === 'settings' && (
-        <section aria-label="Settings" className="grid max-w-4xl gap-6">
+        <section aria-label="Settings" className="grid w-full gap-6">
           <div className="workspace-surface team-settings-row">
             <div>
               <label htmlFor="team-setting-name" className="text-sm font-semibold">Team name</label>
@@ -266,7 +266,8 @@ export function TeamDetails({ accessToken, teamId, view, user, onUpdate, onDelet
                 {isOwner ? 'Team renaming is unavailable.' : 'Only owners can rename the team.'}
               </p>
             </div>
-            <input id="team-setting-name" aria-describedby="team-name-hint" className="workspace-input" value={team.name} disabled />
+            <input id="team-setting-name" aria-describedby="team-name-hint" className="workspace-input team-name-input"
+              size={Math.min(Math.max(team.name.length, 12), 48)} value={team.name} disabled />
           </div>
           {isOwner && (
             <div className="team-settings-row team-danger-zone">
@@ -274,7 +275,7 @@ export function TeamDetails({ accessToken, teamId, view, user, onUpdate, onDelet
                 <h2 className="text-sm font-semibold">Delete this team</h2>
                 <p className="mt-1 text-sm text-app-muted">Members will lose access to this team.</p>
               </div>
-              <button type="button" className="workspace-button team-danger-button justify-self-start" disabled={pending}
+              <button type="button" className="workspace-button team-danger-button justify-self-end" disabled={pending}
                 onClick={() => setConfirmation({ type: 'delete' })}>Delete team</button>
             </div>
           )}
