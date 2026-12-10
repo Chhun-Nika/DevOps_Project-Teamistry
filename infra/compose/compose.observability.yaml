@@ -1,0 +1,125 @@
+services:
+  gateway:
+    environment:
+      GRAFANA_BASIC_AUTH_USER: ${GRAFANA_BASIC_AUTH_USER:?Set GRAFANA_BASIC_AUTH_USER}
+      GRAFANA_BASIC_AUTH_PASSWORD_HASH: ${GRAFANA_BASIC_AUTH_PASSWORD_HASH:?Set GRAFANA_BASIC_AUTH_PASSWORD_HASH}
+    volumes:
+      - type: bind
+        source: ../gateway/grafana-routes.caddy
+        target: /etc/caddy/grafana-routes.caddy
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - grafana-proxy
+
+  loki:
+    image: grafana/loki:3.6.23
+    profiles: [observability]
+    command: -config.file=/etc/loki/loki-config.yaml
+    restart: unless-stopped
+    logging:
+      driver: local
+    mem_limit: 768m
+    volumes:
+      - type: bind
+        source: ../observability/loki-config.yaml
+        target: /etc/loki/loki-config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - loki-data:/loki
+    networks:
+      - observability
+
+  grafana:
+    image: grafana/grafana:12.4.17
+    profiles: [observability]
+    restart: unless-stopped
+    logging:
+      driver: local
+    mem_limit: 512m
+    environment:
+      GF_SERVER_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN}
+      GF_SERVER_ROOT_URL: https://${API_DOMAIN:?Set API_DOMAIN}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - type: bind
+        source: ../observability/grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      loki:
+        condition: service_started
+    networks:
+      - observability
+      - grafana-proxy
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    profiles: [observability]
+    environment:
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    restart: unless-stopped
+    logging:
+      driver: local
+    mem_limit: 256m
+    volumes:
+      - type: bind
+        source: ../observability/alloy-config.alloy
+        target: /etc/alloy/config.alloy
+        read_only: true
+        bind:
+          create_host_path: false
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      loki:
+        condition: service_started
+      docker-socket-proxy:
+        condition: service_started
+    networks:
+      - observability
+
+  docker-socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:v1.51
+    profiles: [observability]
+    restart: unless-stopped
+    logging:
+      driver: local
+    mem_limit: 64m
+    environment:
+      CONTAINERS: "1"
+      EVENTS: "1"
+      PING: "1"
+      VERSION: "1"
+      POST: "0"
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+    networks:
+      - observability
+
+networks:
+  observability:
+    internal: true
+  grafana-proxy:
+    internal: true
+
+volumes:
+  loki-data:
+  grafana-data:
+  alloy-data:

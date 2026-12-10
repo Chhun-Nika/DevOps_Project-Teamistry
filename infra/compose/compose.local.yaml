@@ -12,6 +12,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ../gateway/grafana-disabled.caddy
+        target: /etc/caddy/grafana-routes.caddy
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       user-team-service:
         condition: service_healthy
@@ -59,7 +65,7 @@ services:
           create_host_path: false
 
   loki:
-    image: grafana/loki:3.5.0
+    image: grafana/loki:3.6.23
     profiles: [observability]
     command: -config.file=/etc/loki/loki-config.yaml
     volumes:
@@ -74,13 +80,12 @@ services:
       - teamisty-network
 
   grafana:
-    image: grafana/grafana:12.1.1
+    image: grafana/grafana:12.4.17
     profiles: [observability]
     ports:
       - "127.0.0.1:3004:3000"
     environment:
-      GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana-data:/var/lib/grafana
@@ -95,14 +100,20 @@ services:
     networks:
       - teamisty-network
 
-  promtail:
-    image: grafana/promtail:3.5.0
+  alloy:
+    image: grafana/alloy:v1.22.0
     profiles: [observability]
-    command: -config.file=/etc/promtail/config.yaml
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
     volumes:
       - type: bind
-        source: ../observability/promtail-config.yaml
-        target: /etc/promtail/config.yaml
+        source: ../observability/alloy-config.alloy
+        target: /etc/alloy/config.alloy
         read_only: true
         bind:
           create_host_path: false
@@ -110,6 +121,7 @@ services:
         source: /var/run/docker.sock
         target: /var/run/docker.sock
         read_only: true
+      - alloy-data:/var/lib/alloy/data
     depends_on:
       - loki
     networks:
@@ -309,3 +321,4 @@ volumes:
   rabbitmq-data:
   loki-data:
   grafana-data:
+  alloy-data:

@@ -54,6 +54,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ../gateway/grafana-disabled.caddy
+        target: /etc/caddy/grafana-routes.caddy
+        read_only: true
+        bind:
+          create_host_path: false
       - caddy-data:/data
       - caddy-config:/config
     networks: [api]
