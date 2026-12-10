@@ -1,0 +1,9 @@
+@grafanaRoot path /grafana
+redir @grafanaRoot /grafana/ 308
+
+handle /grafana/* {
+	basic_auth {
+		{$GRAFANA_BASIC_AUTH_USER} {$GRAFANA_BASIC_AUTH_PASSWORD_HASH}
+	}
+	reverse_proxy grafana:3000
+}

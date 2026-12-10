@@ -88,3 +88,20 @@ docker compose -f infra/compose/compose.prod.yaml --env-file infra/compose/.env.
 ```
 
 Check `/api/user-team/health`, `/api/task/health`, and `/api/notification/health` over HTTPS. If startup fails, use `docker compose logs` with the same Compose file and environment file. Check the migration job for the affected service first. Use `down` without `-v` to stop the stack and preserve the database, broker, and certificate volumes.
+
+## Enable production observability
+
+The optional observability overlay adds Grafana, Loki, and Alloy to the same VM. Before enabling it, set `GRAFANA_ADMIN_PASSWORD` to a unique value and generate `GRAFANA_BASIC_AUTH_PASSWORD_HASH` with Caddy's `caddy hash-password` command. Put the hash in single quotes in `.env.prod` so its `$` characters remain literal. Keep these values only in the ignored runtime file.
+
+After the observability changes are merged and checked out on the VM, run:
+
+```bash
+docker compose \
+  --file infra/compose/compose.prod.yaml \
+  --file infra/compose/compose.observability.yaml \
+  --env-file infra/compose/.env.prod \
+  --profile observability \
+  up -d --wait
+```
+
+Open `https://<API_DOMAIN>/grafana/`. Caddy Basic Auth is the first login prompt; Grafana then requires its own administrator login. Grafana and Loki have no host-published ports, and the OCI ingress rules remain unchanged.

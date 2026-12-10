@@ -3,6 +3,7 @@
     output stdout
     format json
   }
+  import /etc/caddy/grafana-routes.caddy
   # Public health routes are explicitly mapped to each backend.
   handle /api/user-team/health {
     rewrite * /health
