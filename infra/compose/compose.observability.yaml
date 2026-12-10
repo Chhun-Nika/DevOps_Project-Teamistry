@@ -93,7 +93,7 @@ services:
       - observability
 
   docker-socket-proxy:
-    image: ghcr.io/tecnativa/docker-socket-proxy:v1.51
+    image: ghcr.io/tecnativa/docker-socket-proxy:3.4
     profiles: [observability]
     restart: unless-stopped
     logging:
