@@ -2,6 +2,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import { useRef, useState } from 'react';
 
 import type { BoardAssignee, BoardStatus, BoardTask, TaskFields, TaskPriority } from './task-api';
+import { AnimatedSelect } from './AnimatedSelect';
 import { TaskDescriptionEditor } from './TaskDescriptionEditor';
 import { WorkspaceDialog } from './workspace-ui';
 
@@ -74,11 +75,10 @@ export function BoardTaskPanel({ task, initialStatusId, statuses, assignees, cur
   return (
     <WorkspaceDialog title={confirmDelete ? 'Delete task' : creating ? 'Create task' : 'Edit task'}
       description={creating ? 'Add a new task to your board.' : undefined}
-      onClose={close} variant={creating ? 'task-create' : 'side'} initialFocus={titleInput} closeDisabled={pending}>
-      <form className={creating ? 'task-create-form' : 'board-panel-form'}
+      onClose={close} variant="side" initialFocus={titleInput} closeDisabled={pending}>
+      <form className="board-panel-form"
         noValidate aria-busy={pending} onSubmit={event => { event.preventDefault(); void submit(); }}>
-        <div className={creating ? 'task-create-body' : undefined}>
-          <fieldset className="grid min-w-0 gap-4" disabled={pending}>
+        <fieldset className="grid min-w-0 gap-4" disabled={pending}>
           {confirmDiscard ? (
             <div className="task-create-discard">
               <h3 className="text-sm font-bold">Discard this task draft?</h3>
@@ -92,6 +92,7 @@ export function BoardTaskPanel({ task, initialStatusId, statuses, assignees, cur
                 <label className="board-field">
                   Title
                   <input ref={titleInput} required className="workspace-input" value={title} maxLength={200}
+                    placeholder="Add a title"
                     aria-invalid={titleError} aria-describedby={titleError ? 'board-title-error' : undefined}
                     onChange={event => { setTitle(event.target.value); setTitleError(false); }} />
                   {titleError && <span id="board-title-error" role="alert" className="text-error">Add a task title</span>}
@@ -101,17 +102,15 @@ export function BoardTaskPanel({ task, initialStatusId, statuses, assignees, cur
               <section className="board-panel-settings" aria-labelledby="board-panel-settings-title">
                 <h3 id="board-panel-settings-title" className="text-sm font-bold">{creating ? 'Task details' : 'Task settings'}</h3>
                 {canAssign ? (
-                  <label className="board-field">
-                    Assignee
-                    <select className="workspace-input" value={assigneeId} onChange={event => setAssigneeId(event.target.value)}>
-                      {!hasSelectedAssignee && <option value={assigneeId}>{task?.assignee?.name ?? 'Current assignee'}</option>}
-                      {assignees.map(assignee => (
-                        <option key={assignee.id} value={assignee.id}>
-                          {assignee.name}{assignee.id === currentUser.id ? ' (you)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <AnimatedSelect label="Assignee" value={assigneeId}
+                    options={[
+                      ...(!hasSelectedAssignee ? [{ value: assigneeId, label: task?.assignee?.name ?? 'Current assignee' }] : []),
+                      ...assignees.map(assignee => ({
+                        value: assignee.id,
+                        label: `${assignee.name}${assignee.id === currentUser.id ? ' (you)' : ''}`,
+                      })),
+                    ]}
+                    onChange={setAssigneeId} />
                 ) : (
                   <div className="board-field">
                     <span>Assignee</span>
@@ -120,25 +119,18 @@ export function BoardTaskPanel({ task, initialStatusId, statuses, assignees, cur
                     </p>
                   </div>
                 )}
-                <label className="board-field">
-                  Status
-                  <select className="workspace-input" value={statusId} onChange={event => setStatusId(event.target.value)}>
-                    {statuses.map(status => <option key={status.id} value={status.id}>{statusName(status)}</option>)}
-                  </select>
-                </label>
-                <label className="board-field">
-                  Priority
-                  <select className="workspace-input" value={priority} onChange={event => setPriority(event.target.value as TaskPriority)}>
-                    {priorities.map(value => <option key={value} value={value}>{priorityNames[value]}</option>)}
-                  </select>
-                </label>
+                <AnimatedSelect label="Status" value={statusId}
+                  options={statuses.map(status => ({ value: status.id, label: statusName(status) }))}
+                  onChange={setStatusId} />
+                <AnimatedSelect label="Priority" value={priority}
+                  options={priorities.map(value => ({ value, label: priorityNames[value] }))}
+                  onChange={value => setPriority(value as TaskPriority)} />
               </section>
             </div>
           )}
           {error && !confirmDiscard && <p role="alert" className="text-sm text-error">{error}</p>}
-          </fieldset>
-        </div>
-        <div className={creating ? 'board-dialog-actions task-create-footer' : 'board-dialog-actions'}>
+        </fieldset>
+        <div className="board-dialog-actions">
           {task && !confirmDelete && (
             <button type="button" className="board-delete" disabled={pending}
               onClick={() => { setError(''); setConfirmDelete(true); }}>Delete</button>
