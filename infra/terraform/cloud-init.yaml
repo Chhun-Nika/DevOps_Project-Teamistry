@@ -1,0 +1,11 @@
+#cloud-config
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+
+runcmd:
+  - [systemctl, enable, --now, docker]
+  - [usermod, -aG, docker, ubuntu]
+  - [sh, -c, "mkdir -p /opt/teamistry && chown ubuntu:ubuntu /opt/teamistry"]
+  - [sh, -c, "echo 'Docker and Compose bootstrap finished' > /var/log/teamistry-bootstrap.log"]
