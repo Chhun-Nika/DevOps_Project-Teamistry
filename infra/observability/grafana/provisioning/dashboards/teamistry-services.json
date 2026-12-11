@@ -46,6 +46,16 @@
       "targets": [{ "refId": "A", "expr": "100 * (1 - ((sum(count_over_time({service=~\"task-service|user-team-service|notification-service\"} | json | message=\"http_request\" | status >= 500 [5m])) or vector(0)) / sum(count_over_time({service=~\"task-service|user-team-service|notification-service\"} | json | message=\"http_request\" [5m]))))", "queryType": "instant" }],
       "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "mode": "percentage", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 95 }, { "color": "green", "value": 99 }] } }, "overrides": [] },
       "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "showThresholdLabels": false, "showThresholdMarkers": true }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Gateway errors (5xx)",
+      "datasource": "Loki",
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 16 },
+      "targets": [{ "refId": "A", "expr": "sum(count_over_time({compose_service=\"gateway\"} | json | status >= 500 [5m]))", "queryType": "range" }],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } }
     }
   ]
 }

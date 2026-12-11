@@ -8,7 +8,7 @@ discovery.relabel "teamistry" {
 
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-    regex         = "user-team-service|task-service|notification-service"
+    regex         = "user-team-service|task-service|notification-service|gateway"
     action        = "keep"
   }
 
