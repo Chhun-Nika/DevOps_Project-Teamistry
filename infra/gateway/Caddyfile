@@ -1,7 +1,12 @@
 {$TEAMISTY_SITE_ADDRESS::8080} {
   log {
     output stdout
-    format json
+    format filter {
+      wrap json
+      # Keep the path for troubleshooting, but never send query values such as OAuth codes to Loki.
+      request>uri regexp "\\?.*$" ""
+      request>headers>Referer delete
+    }
   }
   import /etc/caddy/grafana-routes.caddy
   # Public health routes are explicitly mapped to each backend.
