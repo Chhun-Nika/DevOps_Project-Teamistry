@@ -31,9 +31,29 @@
       "id": 3,
       "type": "timeseries",
       "title": "Server errors (5xx)",
+      "description": "Counts client-visible 5xx responses recorded by Caddy and attributes each error to the backend selected by the public API route. Backend logs remain available in Loki for diagnosis.",
       "datasource": "Loki",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
-      "targets": [{ "refId": "A", "expr": "sum by (compose_service) (count_over_time({compose_service=~\"task-service|user-team-service|notification-service|gateway\"} | json | status >= 500 [5m])) or (0 * sum by (compose_service) (count_over_time({compose_service=~\"task-service|user-team-service|notification-service|gateway\"} | json | status < 500 [5m])))", "queryType": "range" }],
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (error_service) (count_over_time({compose_service=\"gateway\"} | json | request_uri =~ \"^/api/(task/health|tasks|comments)(/.*)?$|^/api/teams/[^/]+/(board|tasks)$\" | status >= 500 | label_format error_service=\"task-service\" [5m])) or (0 * sum by (error_service) (count_over_time({compose_service=\"gateway\"} | json | request_uri =~ \"^/api/(task/health|tasks|comments)(/.*)?$|^/api/teams/[^/]+/(board|tasks)$\" | label_format error_service=\"task-service\" [5m])))",
+          "queryType": "range",
+          "legendFormat": "{{error_service}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (error_service) (count_over_time({compose_service=\"gateway\"} | json | request_uri =~ \"^/api/(user-team/health|auth|users|invitations)(/.*)?$|^/api/teams(/.*)?$\" | request_uri !~ \"^/api/teams/[^/]+/(board|tasks)$\" | status >= 500 | label_format error_service=\"user-team-service\" [5m])) or (0 * sum by (error_service) (count_over_time({compose_service=\"gateway\"} | json | request_uri =~ \"^/api/(user-team/health|auth|users|invitations)(/.*)?$|^/api/teams(/.*)?$\" | request_uri !~ \"^/api/teams/[^/]+/(board|tasks)$\" | label_format error_service=\"user-team-service\" [5m])))",
+          "queryType": "range",
+          "legendFormat": "{{error_service}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (error_service) (count_over_time({compose_service=\"gateway\"} | json | request_uri =~ \"^/api/notification/health$|^/api/notifications.*$\" | status >= 500 | label_format error_service=\"notification-service\" [5m])) or (0 * sum by (error_service) (count_over_time({compose_service=\"gateway\"} | json | request_uri =~ \"^/api/notification/health$|^/api/notifications.*$\" | label_format error_service=\"notification-service\" [5m])))",
+          "queryType": "range",
+          "legendFormat": "{{error_service}}"
+        }
+      ],
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } }
     },
