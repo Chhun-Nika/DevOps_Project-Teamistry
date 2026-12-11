@@ -79,6 +79,50 @@ services:
     networks:
       - teamisty-network
 
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.30.0
+    profiles: [observability]
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    restart: unless-stopped
+    logging:
+      driver: local
+    mem_limit: 64m
+    volumes:
+      - type: bind
+        source: ../observability/blackbox/blackbox.yml
+        target: /etc/blackbox/blackbox.yml
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - teamisty-network
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    profiles: [observability]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=512MB
+    restart: unless-stopped
+    logging:
+      driver: local
+    mem_limit: 256m
+    volumes:
+      - type: bind
+        source: ../observability/prometheus/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - prometheus-data:/prometheus
+    depends_on:
+      - blackbox-exporter
+    networks:
+      - teamisty-network
+
   grafana:
     image: grafana/grafana:12.4.17
     profiles: [observability]
@@ -95,8 +139,15 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ../observability/grafana/backend-health-dashboards
+        target: /etc/grafana/backend-health-dashboards
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       - loki
+      - prometheus
     networks:
       - teamisty-network
 
@@ -322,3 +373,4 @@ volumes:
   loki-data:
   grafana-data:
   alloy-data:
+  prometheus-data:
